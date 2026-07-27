@@ -18,7 +18,7 @@ Next.js 16 (App Router) + React 19 + TypeScript + Drizzle ORM + PostgreSQL + Cle
 2. `docker compose up -d` — starts Postgres on `localhost:3141`
 3. `npm install`
 4. `npm run db:push` — creates tables in the local DB
-5. `npm run dev` — opens on http://localhost:3000 (or http://localhost:3140 inside a bdtv-factory workbench)
+5. `npm run dev` — opens on http://localhost:3000
 
 The database starts empty — no seed data. Create recipes through the UI after signing in.
 

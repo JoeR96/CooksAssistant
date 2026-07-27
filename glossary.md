@@ -1,6 +1,6 @@
 # Glossary — CooksAssistant
 
-Authoritative domain terms for this workshop. Use these names consistently across code, comments, plans, and PRs.
+Authoritative domain terms for this project. Use these names consistently across code, comments, plans, and PRs.
 
 The codebase is organised around three bounded contexts: **Recipes** (the template library), **Meal Planning** (scheduling recipes onto dates), and **Shopping List** (a derived projection from a Meal Plan).
 
@@ -16,4 +16,3 @@ The codebase is organised around three bounded contexts: **Recipes** (the templa
 | Shopping List | A user-owned aggregate of items the user needs to buy. Stored in `shopping_lists`; child items in `shopping_list_items`. May reference a Meal Plan (via `mealPlanId`) when it was generated from one, or be ad-hoc (`mealPlanId = null`). |
 | Shopping List Item | A single line on a Shopping List — name, optional quantity, checked flag, optional `recipeId` (the Recipe whose ingredient produced this line, when generated). |
 | Quantity Scaling Limitation | Recipes today store `ingredients` as free-form strings ("1 cup quinoa"), so the shopping-list generator cannot scale quantities by serving count. Items are deduped by case-insensitive ingredient text only. Migrating to structured ingredients (`{ name, quantity, unit }`) is the next obvious step. |
-| Workbench | The bdtv-factory-allocated environment for this workshop — see `WORKBENCH.md` for ports and how to launch. |

@@ -12,7 +12,7 @@
       ],
       "env": {
         "NODE_ENV": "development",
-        "PORT": "3140"
+        "PORT": "3000"
       },
       "skipFiles": [
         "<node_internals>/**"

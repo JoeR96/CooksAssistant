@@ -10,8 +10,6 @@ A personal recipe management and meal-planning web app. Three bounded contexts:
 - **Meal Planning** — schedule Recipes onto specific days and meal slots, with serving counts.
 - **Shopping List** — a derived projection from a Meal Plan; aggregates the ingredients across all Planned Meals.
 
-Runs as a workshop in the bdtv-orchestration-station monorepo.
-
 ## Tech Stack
 
 - **Framework**: Next.js 16 (App Router), React 19, TypeScript 5.9
@@ -26,7 +24,7 @@ Runs as a workshop in the bdtv-orchestration-station monorepo.
 ## Build & Test
 
 ```sh
-npm run dev          # next dev (default port 3000; this workshop is mapped to 3140)
+npm run dev          # next dev (default port 3000)
 npm run build        # next build
 npm run start        # next start
 npm run lint         # next lint
@@ -70,7 +68,7 @@ Other directories:
 
 > Read by `@playwright-debugger` before every investigation session.
 
-**App URL**: http://localhost:3140 (per `WORKBENCH.md` — container port 3000 mapped to host 3140)
+**App URL**: http://localhost:3000
 
 **Prerequisites**
 - `cp .env.example .env.local` and fill in Clerk keys
@@ -127,4 +125,4 @@ The bounded-context split (Recipes / Meal Planning / Shopping List) is intention
 
 ## Agentic Workflow
 
-Use Plan mode (Shift+Tab+Tab) before non-trivial features. Generate a Mermaid Ledger diagram via `/mermaid-ledger` alongside every plan. Code is not done until `@validator` passes and `@reviewer` approves.
+Use Plan mode (Shift+Tab+Tab) before non-trivial features. Code is not done until it's validated and reviewed.
