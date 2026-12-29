@@ -5,6 +5,9 @@ import { HomeHeaderSubtitle } from "@/components/home-header";
 import { getUserId } from "@/lib/auth/utils";
 import { recipeQueries } from "@/lib/db/queries";
 
+// Reads the session and the database on every request, so never prerender at build time.
+export const dynamic = 'force-dynamic';
+
 export default async function RecipesPage() {
   const userId = await getUserId();
 
