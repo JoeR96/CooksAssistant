@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { v2 as cloudinary } from 'cloudinary';
-import { writeFile, mkdir } from 'fs/promises';
-import { join } from 'path';
-import { existsSync } from 'fs';
+import { isStorableImage, saveUpload } from '@/lib/storage/uploads';
 
 // Configure Cloudinary
 cloudinary.config({
@@ -76,27 +74,11 @@ export async function POST(request: NextRequest) {
         publicId: result.public_id 
       });
     } else {
-      // Fallback to local storage (Development)
-      console.warn('Cloudinary not configured, using local storage (development only)');
-      
-      // Create uploads directory if it doesn't exist
-      const uploadsDir = join(process.cwd(), 'public', 'uploads');
-      if (!existsSync(uploadsDir)) {
-        await mkdir(uploadsDir, { recursive: true });
+      if (!isStorableImage(file.type)) {
+        return NextResponse.json({ error: 'Use a JPEG, PNG, WebP, GIF or AVIF image' }, { status: 400 });
       }
+      const url = await saveUpload(buffer, file.type);
 
-      // Generate unique filename
-      const timestamp = Date.now();
-      const originalName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-      const filename = `${timestamp}_${originalName}`;
-      const filepath = join(uploadsDir, filename);
-
-      // Save file locally
-      await writeFile(filepath, buffer);
-
-      // Return the public URL
-      const url = `/uploads/${filename}`;
-      
       return NextResponse.json({ url });
     }
   } catch (error) {

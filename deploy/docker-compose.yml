@@ -1,0 +1,69 @@
+# Runs beside Dokploy's apps and joins dokploy-network, so Dokploy's Traefik serves it. Deploy with scripts/deploy.sh.
+name: cooks-assistant
+services:
+  web:
+    image: ghcr.io/joer96/cooksassistant:${COOKS_TAG:?set by scripts/deploy.sh}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://cooks:${DB_PASSWORD:?}@db:5432/cooks_assistant
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?}
+    volumes: [uploads:/data/uploads]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 1
+    networks: [default, dokploy-network]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.cooks-assistant-web.rule: Host(`${COOKS_HOST:-cooks-assistant.enjoeneer.dev}`)
+      traefik.http.routers.cooks-assistant-web.entrypoints: web
+      traefik.http.routers.cooks-assistant-web.middlewares: redirect-to-https@file
+      traefik.http.routers.cooks-assistant-websecure.rule: Host(`${COOKS_HOST:-cooks-assistant.enjoeneer.dev}`)
+      traefik.http.routers.cooks-assistant-websecure.entrypoints: websecure
+      traefik.http.routers.cooks-assistant-websecure.tls.certresolver: letsencrypt
+      traefik.http.services.cooks-assistant.loadbalancer.server.port: "3000"
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_DB: cooks_assistant, POSTGRES_USER: cooks, POSTGRES_PASSWORD: "${DB_PASSWORD:?}" }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U cooks -d cooks_assistant], interval: 10s, timeout: 5s, retries: 10 }
+    mem_limit: 256m
+
+  # Every night at 03:30 UTC, and at first start. Keeps 7 databases and 3 copies of the photos.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment: { PGHOST: db, PGUSER: cooks, PGDATABASE: cooks_assistant, PGPASSWORD: "${DB_PASSWORD:?}" }
+    volumes: [uploads:/uploads:ro, backups:/backups]
+    entrypoint: [/bin/sh, -c]
+    command:
+      - |
+        trap exit TERM
+        backup() {
+          name=$$(date -u +%Y%m%d-%H%M%S)
+          pg_dump -Fc -f /backups/$$name.dump.part && mv /backups/$$name.dump.part /backups/$$name.dump &&
+          tar -cf /backups/$$name.uploads.tar.part -C /uploads . && mv /backups/$$name.uploads.tar.part /backups/$$name.uploads.tar &&
+          ls -t /backups/*.dump | tail -n +8 | xargs -r rm && ls -t /backups/*.uploads.tar | tail -n +4 | xargs -r rm &&
+          echo "Backed up $$name" || echo "BACKUP FAILED $$name"
+        }
+        ls /backups/*.dump >/dev/null 2>&1 || backup
+        while true; do
+          now=$$(date -u +%s); sleep $$(( 86400 - (now - 12600) % 86400 )) & wait $$!
+          backup
+        done
+    mem_limit: 128m
+
+volumes: { db: {}, uploads: {}, backups: {} }
+
+networks:
+  dokploy-network: { external: true }

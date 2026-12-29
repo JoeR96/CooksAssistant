@@ -1,0 +1,15 @@
+*
+!app
+!components
+!drizzle
+!lib
+!public
+!types
+!instrumentation.ts
+!middleware.ts
+!next.config.js
+!package.json
+!package-lock.json
+!postcss.config.mjs
+!tailwind.config.ts
+!tsconfig.json
