@@ -11,12 +11,12 @@ export const themeColors = {
   },
   dark: {
     mode: 'dark' as const,
-    primary: '#6366f1',
-    secondary: '#f59e0b',
-    background: '#000000',
-    paper: '#1a1a1a',
-    text: '#ffffff',
-    textSecondary: '#a3a3a3',
+    primary: '#f4c84f',
+    secondary: '#f4c84f',
+    background: '#0f100e',
+    paper: '#1b1d19',
+    text: '#f3f2ec',
+    textSecondary: '#b5b4aa',
   },
   ocean: {
     mode: 'light' as const,

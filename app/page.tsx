@@ -1,7 +1,6 @@
 import { Box } from "@mui/material";
 import { Header } from "@/components/header";
 import { RecipeDashboard } from "@/components/recipe-dashboard";
-import { HomeHeaderSubtitle } from "@/components/home-header";
 import { getUserId } from "@/lib/auth/utils";
 import { recipeQueries } from "@/lib/db/queries";
 
@@ -18,8 +17,8 @@ export default async function Home() {
 
   if (userId) {
     recipes = await recipeQueries.getByUserId(userId);
-    headerTitle = "My Recipes";
-    headerSubtitle = <HomeHeaderSubtitle recipeCount={recipes.length} />;
+    headerTitle = "Recipes";
+    headerSubtitle = `${recipes.length} recipe${recipes.length !== 1 ? 's' : ''}`;
     showAddButton = true;
   } else {
     recipes = await recipeQueries.getAllPublic();
@@ -36,7 +35,7 @@ export default async function Home() {
         showAddButton={showAddButton}
       />
 
-      <Box sx={{ maxWidth: '1400px', mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, py: 4 }}>
+      <Box sx={{ maxWidth: '1400px', mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, pt: 1, pb: 4 }}>
         <RecipeDashboard initialRecipes={recipes} />
       </Box>
     </Box>

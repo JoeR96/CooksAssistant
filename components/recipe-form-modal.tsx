@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Dialog,
@@ -42,6 +42,16 @@ interface RecipeFormModalProps {
   isEditing?: boolean;
 }
 
+const toFormData = (recipe?: Recipe) => ({
+  title: recipe?.title || "",
+  description: recipe?.description || "",
+  mealType: recipe?.mealType || ("breakfast" as MealType),
+  ingredients: recipe?.ingredients?.length ? recipe.ingredients : [""],
+  steps: recipe?.steps?.trim() ? recipe.steps.split("\n").filter((step) => step.trim()) : [""],
+  tags: recipe?.tags?.join(", ") || "",
+  imageUrl: recipe?.imageUrl || "",
+});
+
 export function RecipeFormModal({ 
   open, 
   onClose, 
@@ -54,15 +64,15 @@ export function RecipeFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const [formData, setFormData] = useState({
-    title: recipe?.title || "",
-    description: recipe?.description || "",
-    mealType: recipe?.mealType || "breakfast" as MealType,
-    ingredients: recipe?.ingredients || [""],
-    steps: recipe?.steps ? recipe.steps.split('\n').filter(step => step.trim()) : [""],
-    tags: recipe?.tags?.join(", ") || "",
-    imageUrl: recipe?.imageUrl || "",
-  });
+  const [formData, setFormData] = useState(() => toFormData(recipe));
+
+  // Start each edit from the saved recipe. A new recipe keeps its draft if the form is closed by accident.
+  useEffect(() => {
+    if (open && isEditing) {
+      setFormData(toFormData(recipe));
+      setErrors({});
+    }
+  }, [open, isEditing, recipe]);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -154,15 +164,11 @@ export function RecipeFormModal({
 
       if (response.ok) {
         onClose();
-        if (isEditing) {
-          // For editing, refresh the current page
-          window.location.reload();
-        } else {
-          router.push("/");
-        }
+        if (!isEditing) setFormData(toFormData());
+        router.refresh();
       } else {
         const error = await response.json();
-        setErrors({ submit: error.message || "Failed to save recipe" });
+        setErrors({ submit: error.error || "Failed to save recipe" });
       }
     } catch (error) {
       setErrors({ submit: "An error occurred while saving the recipe" });
@@ -175,20 +181,11 @@ export function RecipeFormModal({
     { value: "breakfast", label: "Breakfast", icon: WbSunny, color: "#f59e0b" },
     { value: "lunch", label: "Lunch", icon: LocalDining, color: "#10b981" },
     { value: "dinner", label: "Dinner", icon: Brightness3, color: "#8b5cf6" },
-    { value: "snack", label: "Snacks", icon: Fastfood, color: "#f97316" },
+    { value: "snack", label: "Snack", icon: Fastfood, color: "#f97316" },
     { value: "other", label: "Other", icon: Star, color: "#6366f1" },
   ];
 
   const handleClose = () => {
-    setFormData({
-      title: "",
-      description: "",
-      mealType: "breakfast" as MealType,
-      ingredients: [""],
-      steps: [""],
-      tags: "",
-      imageUrl: "",
-    });
     setErrors({});
     onClose();
   };
@@ -204,7 +201,7 @@ export function RecipeFormModal({
       sx={{
         '& .MuiDialog-paper': {
           borderRadius: isMobile ? 0 : 3,
-          maxHeight: '90vh',
+          maxHeight: isMobile ? '100%' : '90vh',
         },
       }}
     >
@@ -214,7 +211,6 @@ export function RecipeFormModal({
           alignItems: 'center',
           justifyContent: 'space-between',
           pb: 1,
-          background: `linear-gradient(135deg, ${theme.palette.primary.main}20, ${theme.palette.secondary.main}20)`,
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -223,7 +219,7 @@ export function RecipeFormModal({
             {isEditing ? "Edit Recipe" : "Create New Recipe"}
           </Typography>
         </Box>
-        <IconButton onClick={handleClose} size="small">
+        <IconButton onClick={handleClose} aria-label="Close">
           <Close />
         </IconButton>
       </DialogTitle>
@@ -360,7 +356,7 @@ export function RecipeFormModal({
                     height: 32, 
                     borderRadius: '50%', 
                     backgroundColor: 'primary.main', 
-                    color: 'white',
+                    color: 'primary.contrastText',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -453,7 +449,6 @@ export function RecipeFormModal({
           sx={{ 
             borderRadius: 2, 
             minWidth: 120,
-            background: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`,
           }}
         >
           {isSubmitting ? "Saving..." : isEditing ? "Update Recipe" : "Create Recipe"}

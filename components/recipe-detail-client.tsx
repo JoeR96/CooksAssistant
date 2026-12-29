@@ -5,7 +5,6 @@ import Link from "next/link";
 import { 
   Card, 
   CardContent, 
-  CardMedia,
   Typography, 
   Chip, 
   Button,
@@ -18,9 +17,11 @@ import {
   ListItemText,
   IconButton,
 } from "@mui/material";
-import { ArrowBack, AccessTime, People, Edit, FiberManualRecord } from "@mui/icons-material";
+import { ArrowBack, Edit, FiberManualRecord } from "@mui/icons-material";
 import { Recipe } from "@/lib/db/types";
+import { mealTypeInfo } from "@/lib/meal-types";
 import { DeleteRecipeButton } from "./delete-recipe-button";
+import { DesktopNav } from "./mobile-nav";
 import { RecipeNotes } from "./recipe-notes";
 import { RecipeFormModal } from "./recipe-form-modal";
 
@@ -34,123 +35,58 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
   
   const steps = recipe.steps ? recipe.steps.split('\n').filter(step => step.trim()) : [];
 
-  const mealTypeColors = {
-    breakfast: '#f59e0b',
-    lunch: '#10b981', 
-    dinner: '#3b82f6',
-    snack: '#ec4899',
-    other: '#6b7280',
-  };
-
+  const meal = mealTypeInfo(recipe.mealType);
   const canEdit = userId && recipe.createdBy === userId;
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Container maxWidth="lg" sx={{ pt: 2, pb: 4 }}>
         {/* Back Button */}
-        <Button
-          component={Link}
-          href="/"
-          startIcon={<ArrowBack />}
-          sx={{ mb: 3, color: 'text.secondary' }}
-        >
-          Back to Recipes
-        </Button>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+          <Button component={Link} href="/" startIcon={<ArrowBack />} sx={{ minHeight: 44, color: 'text.secondary' }}>
+            Back to Recipes
+          </Button>
+          <DesktopNav />
+        </Box>
 
-        {/* Hero Section */}
-        <Card sx={{ mb: 4, overflow: 'hidden' }}>
-          <Box sx={{ position: 'relative' }}>
-            {recipe.imageUrl ? (
-              <CardMedia
-                component="img"
-                height="300"
-                image={recipe.imageUrl}
-                alt={recipe.title}
-                sx={{ objectFit: 'cover' }}
-              />
-            ) : (
-              <Box
-                sx={{
-                  height: 300,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(99, 102, 241, 0.2) 100%)',
-                }}
-              >
-                <Typography variant="h2" sx={{ opacity: 0.3 }}>
-                  🍳
-                </Typography>
-              </Box>
-            )}
-            
-            {/* Overlay with title and actions */}
+        <Box sx={{ mb: 4, overflow: 'hidden', borderRadius: '16px', bgcolor: meal.tint, color: '#fff' }}>
+          {recipe.imageUrl && (
             <Box
-              sx={{
-                position: 'absolute',
-                bottom: 0,
-                left: 0,
-                right: 0,
-                background: 'linear-gradient(transparent, rgba(0,0,0,0.8))',
-                p: 3,
-                color: 'white',
-              }}
-            >
-              <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-                <Chip
-                  label={recipe.mealType}
-                  sx={{
-                    bgcolor: mealTypeColors[recipe.mealType],
-                    color: 'white',
-                    fontWeight: 500,
-                    textTransform: 'capitalize',
-                  }}
-                />
-                <Chip
-                  icon={<People />}
-                  label={`${recipe.ingredients.length} ingredients`}
-                  variant="outlined"
-                  sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.5)' }}
-                />
-                <Chip
-                  icon={<AccessTime />}
-                  label={`${steps.length} steps`}
-                  variant="outlined"
-                  sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.5)' }}
-                />
-              </Stack>
-              
-              <Typography variant="h3" component="h1" sx={{ fontWeight: 700, mb: 1 }}>
+              component="img"
+              src={recipe.imageUrl}
+              alt=""
+              sx={{ display: 'block', width: '100%', height: { xs: 220, sm: 320 }, objectFit: 'cover' }}
+            />
+          )}
+          <Box sx={{ p: { xs: 2.5, sm: 4 } }}>
+            <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <Typography
+                component="h1"
+                sx={{ fontFamily: 'var(--font-heading)', fontWeight: 700, fontSize: { xs: '1.875rem', sm: '2.75rem' }, lineHeight: 1.1, minWidth: 0, overflowWrap: 'anywhere' }}
+              >
                 {recipe.title}
               </Typography>
-              
-              {recipe.description && (
-                <Typography variant="body1" sx={{ opacity: 0.9, maxWidth: '600px' }}>
-                  {recipe.description}
-                </Typography>
-              )}
-            </Box>
-
-            {/* Action Buttons - Only show for recipe owner */}
-            {canEdit && (
-              <Box sx={{ position: 'absolute', top: 16, right: 16 }}>
+              {canEdit && (
                 <Stack direction="row" spacing={1}>
                   <IconButton
+                    aria-label="Edit recipe"
                     onClick={() => setIsEditModalOpen(true)}
-                    sx={{ 
-                      bgcolor: 'rgba(255,255,255,0.9)', 
-                      color: 'black',
-                      '&:hover': { bgcolor: 'white' }
-                    }}
+                    sx={{ bgcolor: 'rgba(255,255,255,0.9)', color: 'black', '&:hover': { bgcolor: 'white' } }}
                   >
                     <Edit />
                   </IconButton>
                   <DeleteRecipeButton recipeId={recipe.id} recipeName={recipe.title} />
                 </Stack>
-              </Box>
+              )}
+            </Stack>
+            <Typography sx={{ mt: 2, color: '#e6e4da' }}>
+              {meal.label} · {recipe.ingredients.length} ingredient{recipe.ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
+            </Typography>
+            {recipe.description && (
+              <Typography sx={{ mt: 1.5, maxWidth: 640 }}>{recipe.description}</Typography>
             )}
           </Box>
-        </Card>
+        </Box>
 
         <Stack spacing={4}>
           {/* Tags */}

@@ -49,7 +49,7 @@ export function MuiThemeProvider({ children }: MuiThemeProviderProps) {
         },
       },
       typography: {
-        fontFamily: '"Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        fontFamily: '"Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
       },
       shape: {
         borderRadius: 12,

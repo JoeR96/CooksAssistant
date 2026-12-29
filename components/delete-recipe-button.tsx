@@ -46,6 +46,7 @@ export function DeleteRecipeButton({ recipeId, recipeName }: DeleteRecipeButtonP
   return (
     <>
       <IconButton
+        aria-label="Delete recipe"
         onClick={() => setShowConfirm(true)}
         sx={{ 
           bgcolor: 'rgba(255,255,255,0.9)', 

@@ -1,35 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, getUserId } from "@/lib/auth/utils";
 import { recipeQueries } from "@/lib/db/queries";
-import { MealType } from "@/lib/db/types";
+import { mealTypeEnum } from "@/lib/db/schema";
 
 export async function GET(request: NextRequest) {
   try {
     const userId = await getUserId();
     const { searchParams } = new URL(request.url);
 
-    const mealType = searchParams.get("mealType");
-    const search = searchParams.get("search");
+    const mealType = mealTypeEnum.enumValues.find((value) => value === searchParams.get("mealType"));
+    const term = searchParams.get("search")?.trim() || undefined;
 
-    let recipes;
-
-    if (userId) {
-      if (search) {
-        recipes = await recipeQueries.search(userId, search);
-      } else if (mealType && mealType !== "all") {
-        recipes = await recipeQueries.getByMealType(userId, mealType as MealType);
-      } else {
-        recipes = await recipeQueries.getByUserId(userId);
-      }
-    } else {
-      if (search) {
-        recipes = await recipeQueries.searchPublic(search);
-      } else if (mealType && mealType !== "all") {
-        recipes = await recipeQueries.getByMealTypePublic(mealType as MealType);
-      } else {
-        recipes = await recipeQueries.getAllPublic();
-      }
-    }
+    const recipes = await recipeQueries.find({ userId: userId ?? undefined, mealType, term });
 
     return NextResponse.json(recipes);
   } catch (error) {

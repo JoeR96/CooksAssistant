@@ -1,4 +1,4 @@
-import { eq, and, or, desc, ilike, asc } from 'drizzle-orm';
+import { eq, and, or, desc, ilike, asc, sql } from 'drizzle-orm';
 import { db } from './index';
 import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems } from './schema';
 import {
@@ -22,34 +22,23 @@ export const recipeQueries = {
     return db.select().from(recipes).orderBy(desc(recipes.createdAt));
   },
 
-  async getByMealType(userId: string, mealType: MealType): Promise<Recipe[]> {
-    return db.select()
-      .from(recipes)
-      .where(and(eq(recipes.createdBy, userId), eq(recipes.mealType, mealType)))
-      .orderBy(desc(recipes.createdAt));
-  },
-
-  async getByMealTypePublic(mealType: MealType): Promise<Recipe[]> {
-    return db.select()
-      .from(recipes)
-      .where(eq(recipes.mealType, mealType))
-      .orderBy(desc(recipes.createdAt));
-  },
-
-  async search(userId: string, term: string): Promise<Recipe[]> {
+  /** Filters by meal type and search term together. Leave out `userId` to search everyone's recipes. */
+  async find({ userId, mealType, term }: { userId?: string; mealType?: MealType; term?: string }): Promise<Recipe[]> {
+    const pattern = `%${term}%`;
     return db.select()
       .from(recipes)
       .where(and(
-        eq(recipes.createdBy, userId),
-        or(ilike(recipes.title, `%${term}%`), ilike(recipes.description, `%${term}%`))
+        userId ? eq(recipes.createdBy, userId) : undefined,
+        mealType ? eq(recipes.mealType, mealType) : undefined,
+        term
+          ? or(
+              ilike(recipes.title, pattern),
+              ilike(recipes.description, pattern),
+              sql`exists (select 1 from json_array_elements_text(${recipes.tags}) as tag where tag ilike ${pattern})`,
+              sql`exists (select 1 from json_array_elements_text(${recipes.ingredients}) as ingredient where ingredient ilike ${pattern})`,
+            )
+          : undefined,
       ))
-      .orderBy(desc(recipes.createdAt));
-  },
-
-  async searchPublic(term: string): Promise<Recipe[]> {
-    return db.select()
-      .from(recipes)
-      .where(or(ilike(recipes.title, `%${term}%`), ilike(recipes.description, `%${term}%`)))
       .orderBy(desc(recipes.createdAt));
   },
 

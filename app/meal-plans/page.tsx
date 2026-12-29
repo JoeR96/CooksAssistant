@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
 import { mealPlanQueries } from '@/lib/db/queries';
+import { Header } from '@/components/header';
 import { Container, Typography, Card, CardContent, Stack } from '@mui/material';
 
 export default async function MealPlansPage() {
@@ -11,17 +12,14 @@ export default async function MealPlansPage() {
   const plans = await mealPlanQueries.listByUser(userId);
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 4 }}>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>Meal Plans</Typography>
-      </Stack>
-
+    <>
+    <Header title="Plan" />
+    <Container maxWidth="lg" sx={{ py: 2 }}>
       {plans.length === 0 ? (
         <Card>
           <CardContent>
             <Typography color="text.secondary">
-              No meal plans yet. Create one via <code>POST /api/meal-plans</code> with name, startDate, endDate.
-              Rich UI to follow.
+              No meal plans yet.
             </Typography>
           </CardContent>
         </Card>
@@ -46,5 +44,6 @@ export default async function MealPlansPage() {
         </Stack>
       )}
     </Container>
+    </>
   );
 }
