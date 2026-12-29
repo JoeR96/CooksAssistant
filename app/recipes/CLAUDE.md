@@ -6,8 +6,8 @@ The template library. CRUD over the `recipes` table plus per-recipe notes. Recip
 
 - `app/recipes/page.tsx` — list, filterable by Meal Type (and search)
 - `app/recipes/[id]/page.tsx` — detail view with Recipe Notes
-- `app/recipes/new/page.tsx` — create form (auth required)
-- `app/recipes/[id]/edit/page.tsx` — edit form (auth required)
+- `app/recipes/[id]/cook/page.tsx` — cooking view, one step at a time. `lib/cooking.ts` finds each step's timer and ingredients from the text. The last step marks this week's nearest planned meal as cooked.
+- `app/recipes/new/page.tsx` — opens the add form (auth required). Adding and editing both use `components/recipe-form-modal.tsx`, which splits pasted text into lines.
 
 ## Data
 
@@ -30,4 +30,4 @@ The template library. CRUD over the `recipes` table plus per-recipe notes. Recip
 - `mealType` is required and shared with the Meal Planning context's `planned_meals.meal_type`.
 - A recipe's `createdBy` is the Clerk user id. `recipeQueries.update` and `delete` always check ownership.
 - Public reads expose all recipes via `getAllPublic` and `find` without a `userId`. Don't add filtering by user-private state to those — they're meant to surface the community's recipes.
-- Recipes are referenced by `planned_meals.recipe_id` with `onDelete: 'restrict'`. Deleting a recipe that's been planned will fail at the database — handle this in the recipe-delete UI when adding it.
+- Recipes are referenced by `planned_meals.recipe_id` with `onDelete: 'restrict'`. Deleting a recipe that's been planned returns 409 with a message the delete button shows.

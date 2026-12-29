@@ -53,7 +53,7 @@ export function DesktopNav() {
 export function MobileNav() {
   const pathname = usePathname();
   const { isSignedIn } = useUserSession();
-  if (!isSignedIn || /^\/sign-(in|up)/.test(pathname)) return null;
+  if (!isSignedIn || /^\/sign-(in|up)|\/cook$/.test(pathname)) return null;
 
   return (
     <>

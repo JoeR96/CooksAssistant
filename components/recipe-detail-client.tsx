@@ -17,7 +17,7 @@ import {
   ListItemText,
   IconButton,
 } from "@mui/material";
-import { ArrowBack, Edit, FiberManualRecord } from "@mui/icons-material";
+import { ArrowBack, Edit, FiberManualRecord, PlayArrow } from "@mui/icons-material";
 import { Recipe } from "@/lib/db/types";
 import { mealTypeInfo } from "@/lib/meal-types";
 import { AddToPlanButton } from "./add-to-plan-button";
@@ -86,11 +86,20 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
             {recipe.description && (
               <Typography sx={{ mt: 1.5, maxWidth: 640 }}>{recipe.description}</Typography>
             )}
-            {userId && (
-              <Stack direction="row" sx={{ mt: 3, flexWrap: 'wrap', gap: 1.5 }}>
-                <AddToPlanButton recipe={recipe} />
-              </Stack>
-            )}
+            <Stack direction="row" sx={{ mt: 3, flexWrap: 'wrap', gap: 1.5 }}>
+              {steps.length > 0 && (
+                <Button
+                  component={Link}
+                  href={`/recipes/${recipe.id}/cook`}
+                  variant="contained"
+                  startIcon={<PlayArrow />}
+                  sx={{ minHeight: 48, px: 2.5 }}
+                >
+                  Start cooking
+                </Button>
+              )}
+              {userId && <AddToPlanButton recipe={recipe} />}
+            </Stack>
           </Box>
         </Box>
 
