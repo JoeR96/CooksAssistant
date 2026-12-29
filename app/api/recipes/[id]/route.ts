@@ -52,7 +52,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       );
     }
 
-    await refreshCurrentShoppingList(userId);
+    // The recipe is saved by now, so a problem with the list must not report the edit as failed.
+    await refreshCurrentShoppingList(userId).catch((error) => console.error("Error refreshing shopping list:", error));
     return NextResponse.json(updatedRecipe);
   } catch (error) {
     console.error("Error updating recipe:", error);
