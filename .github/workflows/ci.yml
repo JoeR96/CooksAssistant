@@ -1,0 +1,38 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # The image is handed over as a file, so the server needs no registry login. See scripts/deploy.sh.
+  image:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/joer96/cooksassistant:${{ github.sha }}
+      CLERK_PUBLISHABLE_KEY: pk_test_ZXZvbHZlZC1mb3gtNDUuY2xlcmsuYWNjb3VudHMuZGV2JA
+    services:
+      db:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg CLERK_PUBLISHABLE_KEY -t "$IMAGE" .
+      - name: Start it on an empty database
+        run: |
+          docker run -d --name web --network host --read-only --tmpfs /tmp -e CLERK_SECRET_KEY=sk_test_ci \
+            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres "$IMAGE"
+          curl -fsS --retry 10 --retry-delay 2 --retry-all-errors http://localhost:3000/api/health
+          curl -fsS http://localhost:3000/api/recipes
+      - if: failure()
+        run: docker logs web
+      - if: github.ref == 'refs/heads/main'
+        run: docker save "$IMAGE" | gzip > image.tar.gz
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with: { name: image, path: image.tar.gz, compression-level: 0, retention-days: 7 }

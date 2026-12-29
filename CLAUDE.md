@@ -17,7 +17,8 @@ A personal recipe management and meal-planning web app. Three bounded contexts:
 - **Database**: PostgreSQL via Drizzle ORM (`drizzle-orm` + `postgres` driver)
 - **UI**: Tailwind CSS 4, Radix UI primitives + shadcn-style components, Material UI for theming
 - **Forms**: react-hook-form + Zod
-- **Images**: Cloudinary (production) with local fallback in dev
+- **Images**: stored on disk in `UPLOAD_DIR` and served from `/uploads`; Cloudinary is used instead if its keys are set
+- **Hosting**: Docker on the VPS (see README, Hosting)
 - **Lint**: ESLint 9 with `next/core-web-vitals`
 - **Tests**: None configured
 
@@ -62,7 +63,7 @@ Other directories:
 - **Drizzle queries**: route handlers call functions in `lib/db/queries.ts` — never build queries inline. Mutating queries verify ownership inside the function (typically via a join through the aggregate root).
 - **Bounded context isolation**: don't reach across contexts directly. Cross-context work goes through `lib/services/*` (e.g. `shopping-list-generator.ts` reads from Meal Planning to build a Shopping List).
 - **Image uploads**: route through `/api/upload`. Never call Cloudinary directly from a component.
-- **Schema changes**: edit `lib/db/schema.ts`, then `npm run db:push` for local dev. Generate a migration with `db:generate` only when the change needs to be replayed elsewhere.
+- **Schema changes**: edit `lib/db/schema.ts`, then `npm run db:push` for local dev. Always commit a migration from `npm run db:generate` too, because the VPS applies `drizzle/` at start-up.
 
 ## Debug Context
 

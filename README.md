@@ -41,3 +41,19 @@ See `glossary.md` for terms. The codebase is organised around three contexts tha
 - **`app/recipes/`** + `lib/db/queries.ts:recipeQueries` — the template library
 - **`app/meal-plans/`** + `lib/db/queries.ts:mealPlanQueries` — schedule recipes onto dates
 - **`app/shopping-list/`** + `lib/services/shopping-list-generator.ts` — derived from a Meal Plan
+
+## Hosting
+
+The app runs on the VPS at `cooks-assistant.enjoeneer.dev`, in the same way as Wardrobe: `deploy/docker-compose.yml` starts the app, its own Postgres and a nightly backup, and Dokploy's Traefik serves it.
+
+**First time**
+
+1. Copy `deploy/.env.example` to `deploy/.env` and fill it in.
+2. Run `scripts/deploy.sh`.
+3. Copy the recipes and notes over from the Vercel database: `scripts/import-old-data.sh`
+
+**Every deploy after that:** merge to `main`, wait for **ci** to pass, then run `scripts/deploy.sh`. To go back, run `scripts/deploy.sh <older commit>`. CI keeps each image for 7 days.
+
+**Database changes** are applied when the app starts. After editing `lib/db/schema.ts`, run `npm run db:generate` and commit the new file in `drizzle/`.
+
+**Backups** run at 03:30 UTC into a Docker volume on the same server, so they don't protect against losing the server. `scripts/restore.sh` lists them, and `scripts/restore.sh <name>` restores one.
