@@ -12,6 +12,7 @@ import {
   IconButton,
 } from "@mui/material";
 import { Delete } from "@mui/icons-material";
+import { useToast } from "./toast";
 
 interface DeleteRecipeButtonProps {
   recipeId: string;
@@ -22,6 +23,7 @@ export function DeleteRecipeButton({ recipeId, recipeName }: DeleteRecipeButtonP
   const [isDeleting, setIsDeleting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const router = useRouter();
+  const { addToast } = useToast();
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -33,10 +35,12 @@ export function DeleteRecipeButton({ recipeId, recipeName }: DeleteRecipeButtonP
       if (response.ok) {
         router.push("/");
       } else {
-        console.error("Failed to delete recipe");
+        const { error } = await response.json();
+        addToast({ type: "error", title: error ?? "Couldn't delete this recipe." });
       }
     } catch (error) {
       console.error("Error deleting recipe:", error);
+      addToast({ type: "error", title: "Couldn't delete this recipe." });
     } finally {
       setIsDeleting(false);
       setShowConfirm(false);

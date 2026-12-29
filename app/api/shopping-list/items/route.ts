@@ -6,7 +6,8 @@ export async function POST(request: NextRequest) {
   const userId = await requireAuth();
   const body = await request.json();
 
-  const { name, quantity } = body;
+  const { quantity } = body;
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 255) : '';
   if (!name) {
     return NextResponse.json({ error: 'name is required' }, { status: 400 });
   }

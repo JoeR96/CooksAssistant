@@ -71,5 +71,7 @@ export const shoppingListItems = pgTable('shopping_list_items', {
   name: varchar('name', { length: 255 }).notNull(),
   quantity: varchar('quantity', { length: 100 }),
   checked: boolean('checked').default(false).notNull(),
+  // True when the item came from a Meal Plan, false when the user typed it in.
+  fromPlan: boolean('from_plan').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

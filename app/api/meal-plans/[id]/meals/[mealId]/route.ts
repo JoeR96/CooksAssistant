@@ -1,20 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/utils';
+import { isDay } from '@/lib/dates';
 import { plannedMealQueries } from '@/lib/db/queries';
+import { mealTypeEnum, plannedMealStatusEnum } from '@/lib/db/schema';
+import { syncShoppingListAfterPlanChange } from '@/lib/services/shopping-list-generator';
 
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ mealId: string }> }) {
+type Context = { params: Promise<{ id: string; mealId: string }> };
+
+const updateSchema = z.object({
+  status: z.enum(plannedMealStatusEnum.enumValues),
+  servings: z.int().min(1).max(50),
+  notes: z.string().nullable(),
+  scheduledDate: z.string().refine(isDay),
+  mealType: z.enum(mealTypeEnum.enumValues),
+}).partial().refine((updates) => Object.keys(updates).length > 0);
+
+export async function PATCH(request: NextRequest, { params }: Context) {
   const userId = await requireAuth();
   const { mealId } = await params;
-  const updates = await request.json();
-  const meal = await plannedMealQueries.update(mealId, userId, updates);
+  const updates = updateSchema.safeParse(await request.json().catch(() => null));
+  if (!updates.success) return NextResponse.json({ error: 'Nothing valid to update' }, { status: 400 });
+
+  const meal = await plannedMealQueries.update(mealId, userId, updates.data);
   if (!meal) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  await syncShoppingListAfterPlanChange(meal.mealPlanId, userId);
   return NextResponse.json(meal);
 }
 
-export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ mealId: string }> }) {
+export async function DELETE(_request: NextRequest, { params }: Context) {
   const userId = await requireAuth();
-  const { mealId } = await params;
+  const { id, mealId } = await params;
   const ok = await plannedMealQueries.remove(mealId, userId);
   if (!ok) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  await syncShoppingListAfterPlanChange(id, userId);
   return NextResponse.json({ ok: true });
 }

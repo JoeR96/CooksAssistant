@@ -20,6 +20,7 @@ import {
 import { ArrowBack, Edit, FiberManualRecord } from "@mui/icons-material";
 import { Recipe } from "@/lib/db/types";
 import { mealTypeInfo } from "@/lib/meal-types";
+import { AddToPlanButton } from "./add-to-plan-button";
 import { DeleteRecipeButton } from "./delete-recipe-button";
 import { DesktopNav } from "./mobile-nav";
 import { RecipeNotes } from "./recipe-notes";
@@ -84,6 +85,11 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
             </Typography>
             {recipe.description && (
               <Typography sx={{ mt: 1.5, maxWidth: 640 }}>{recipe.description}</Typography>
+            )}
+            {userId && (
+              <Stack direction="row" sx={{ mt: 3, flexWrap: 'wrap', gap: 1.5 }}>
+                <AddToPlanButton recipe={recipe} />
+              </Stack>
             )}
           </Box>
         </Box>
