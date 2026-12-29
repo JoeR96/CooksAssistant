@@ -50,7 +50,7 @@ The app runs on the VPS at `cooks-assistant.enjoeneer.dev`, in the same way as W
 
 1. Copy `deploy/.env.example` to `deploy/.env` and fill it in.
 2. Run `scripts/deploy.sh`.
-3. Copy the recipes and notes over from the Vercel database: `OLD_DATABASE_URL='...' scripts/import-old-data.sh`
+3. Copy the recipes and notes over from the Vercel database: `scripts/import-old-data.sh`
 
 **Every deploy after that:** merge to `main`, wait for **ci** to pass, then run `scripts/deploy.sh`. To go back, run `scripts/deploy.sh <older commit>`. CI keeps each image for 7 days.
 
