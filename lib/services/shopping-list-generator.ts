@@ -1,30 +1,37 @@
 import { mealPlanQueries, shoppingListQueries } from '@/lib/db/queries';
 import { MealPlanWithMeals, ShoppingListItem } from '@/lib/db/types';
 import { today } from '@/lib/dates';
+import { readIngredients, type IngredientAmount } from '@/lib/ingredients';
+import { MAX_NAME, readItem } from '@/lib/shopping/lines';
+import { formatAmounts } from '@/lib/shopping/quantities';
 
 /**
  * Keeps the Shopping List in step with a Meal Plan.
  *
- * Limitation: recipes today store ingredients as free-form strings ("1 cup quinoa"),
- * so we cannot scale by serving count. We dedupe identical ingredient strings
- * (case-insensitive) across meals and emit them as-is. Quantity scaling is a
- * follow-up that requires migrating ingredients to a structured shape.
+ * Each ingredient is one item however the recipes word it, with their amounts added up (`lib/ingredients`).
+ * Amounts are what the recipe says: recipes don't record how many they serve, so a Planned Meal's
+ * serving count can't scale them.
  */
 
-const MAX_NAME = 255; // shopping_list_items.name
+interface PlannedIngredient {
+  name: string;
+  amounts: IngredientAmount[];
+  recipes: Map<string, string>;
+}
 
 /** Ingredients still to buy: meals already cooked or skipped need nothing. */
 function ingredientsOf(plan: MealPlanWithMeals) {
-  const found = new Map<string, { name: string; recipes: Map<string, string> }>();
+  const found = new Map<string, PlannedIngredient>();
   for (const meal of plan.meals) {
     if (meal.status !== 'planned') continue;
-    for (const ingredient of meal.recipe.ingredients) {
-      const name = ingredient.trim().slice(0, MAX_NAME);
-      if (!name) continue;
-      const key = name.toLowerCase();
-      const entry = found.get(key) ?? { name, recipes: new Map<string, string>() };
-      entry.recipes.set(meal.recipe.id, meal.recipe.title);
-      found.set(key, entry);
+    for (const line of meal.recipe.ingredients) {
+      const optional = /\boptional\b/i.test(line);
+      for (const { key, name, amount } of readIngredients(line)) {
+        const entry = found.get(key) ?? { name: name.slice(0, MAX_NAME), amounts: [], recipes: new Map<string, string>() };
+        if (amount) entry.amounts.push(amount);
+        entry.recipes.set(meal.recipe.id, optional ? `${meal.recipe.title} (optional)` : meal.recipe.title);
+        found.set(key, entry);
+      }
     }
   }
   return found;
@@ -38,8 +45,9 @@ export async function shopForMealPlan(mealPlanId: string, userId: string): Promi
   await shoppingListQueries.syncPlannedItems(userId, plan, async () => {
     const latest = await mealPlanQueries.getById(mealPlanId, userId);
     return latest
-      ? [...ingredientsOf(latest).values()].map(({ name, recipes }) => ({
+      ? [...ingredientsOf(latest).values()].map(({ name, amounts, recipes }) => ({
           name,
+          quantity: formatAmounts(amounts),
           recipeId: recipes.size === 1 ? [...recipes.keys()][0] : null,
         }))
       : [];
@@ -92,7 +100,7 @@ export async function getShoppingView(userId: string): Promise<ShoppingView> {
       checked,
       fromPlan,
       builtFor,
-      recipes: fromPlan ? [...(ingredients?.get(name.toLowerCase())?.recipes.values() ?? [])] : [],
+      recipes: fromPlan ? [...(ingredients?.get(readItem({ name, quantity, fromPlan }).key)?.recipes.values() ?? [])] : [],
     })),
   };
 }

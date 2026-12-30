@@ -26,7 +26,7 @@ The template library. CRUD over the `recipes` table plus per-recipe notes. Recip
 
 ## Conventions
 
-- `ingredients` is a free-form string array (`["1 cup quinoa", "2 tomatoes, diced"]`). It's intentionally unstructured today; quantity scaling and unit handling are deferred until a structured-ingredients migration. See the Quantity Scaling Limitation in the glossary.
+- `ingredients` is a free-form string array (`["1 cup quinoa", "2 tomatoes, diced"]`). `recipeQueries.create` and `update` correct misspelt ingredients on save. `readIngredients` in `lib/ingredients` reads the ingredient and amount from a line. Quantity scaling is not done yet. See the Quantity Scaling Limitation in the glossary.
 - `mealType` is required and shared with the Meal Planning context's `planned_meals.meal_type`.
 - A recipe's `createdBy` is the Clerk user id. `recipeQueries.update` and `delete` always check ownership.
 - Public reads expose all recipes via `getAllPublic` and `find` without a `userId`. Don't add filtering by user-private state to those — they're meant to surface the community's recipes.

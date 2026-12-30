@@ -46,7 +46,7 @@ See `glossary.md` for terms. The codebase is organised around three contexts tha
 
 Claude can add recipes through a connector at `/mcp`. Each user sets it up once at `/connect`. Then they send Claude a video link, and Claude reads the video, writes the recipe and saves it.
 
-The server gets the title and description from YouTube. What is said and shown in the video comes from Google's Gemini API, which accepts YouTube links, because YouTube blocks servers from reading captions. That needs a free `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey). Without it, Claude only gets the title and description.
+The server only gets the title and description, because YouTube blocks it from reading transcripts. The method is often only spoken, so Claude reads the transcript itself if it has a browser, or asks the user to paste it. Claude can't watch the footage, so a video with neither a written recipe nor a transcript can't be imported.
 
 ## Hosting
 
