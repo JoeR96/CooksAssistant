@@ -1,39 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  Button,
   Box,
-  Typography,
-  Chip,
+  Button,
+  Collapse,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
-  Card,
-  CardContent,
-  Fade,
-  useTheme,
-  useMediaQuery,
-  Divider,
   Stack,
+  TextField,
+  Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
+import { Close, ExpandMore } from "@mui/icons-material";
+import { sendJson } from "@/lib/api-client";
+import { parseIngredients, parseSteps } from "@/lib/cooking";
+import type { MealType, Recipe } from "@/lib/db/types";
 import { ImageUpload } from "./image-upload";
-import {
-  Close,
-  Add,
-  Remove,
-  Restaurant,
-  WbSunny,
-  Brightness3,
-  LocalDining,
-  Fastfood,
-  Star,
-} from "@mui/icons-material";
-import { Recipe, MealType } from "@/lib/db/types";
+import { MealTypeToggle } from "./meal-slot-fields";
 
 interface RecipeFormModalProps {
   open: boolean;
@@ -42,421 +31,153 @@ interface RecipeFormModalProps {
   isEditing?: boolean;
 }
 
-export function RecipeFormModal({ 
-  open, 
-  onClose, 
-  recipe, 
-  isEditing = false 
-}: RecipeFormModalProps) {
+const toFormData = (recipe?: Recipe) => ({
+  title: recipe?.title ?? "",
+  mealType: recipe?.mealType ?? ("dinner" as MealType),
+  ingredients: recipe?.ingredients?.join("\n") ?? "",
+  steps: recipe?.steps ?? "",
+  description: recipe?.description ?? "",
+  tags: recipe?.tags?.join(", ") ?? "",
+  imageUrl: recipe?.imageUrl ?? "",
+});
+
+const hasExtras = (recipe?: Recipe) => !!(recipe?.description || recipe?.tags?.length || recipe?.imageUrl);
+
+const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+export function RecipeFormModal({ open, onClose, recipe, isEditing = false }: RecipeFormModalProps) {
   const router = useRouter();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const isMobile = useMediaQuery(useTheme().breakpoints.down("md"));
+  const [form, setForm] = useState(() => toFormData(recipe));
+  const [showExtras, setShowExtras] = useState(() => hasExtras(recipe));
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const [formData, setFormData] = useState({
-    title: recipe?.title || "",
-    description: recipe?.description || "",
-    mealType: recipe?.mealType || "breakfast" as MealType,
-    ingredients: recipe?.ingredients || [""],
-    steps: recipe?.steps ? recipe.steps.split('\n').filter(step => step.trim()) : [""],
-    tags: recipe?.tags?.join(", ") || "",
-    imageUrl: recipe?.imageUrl || "",
-  });
-
-  const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: "" }));
+  // Start each edit from the saved recipe. A new recipe keeps its draft if the form is closed by accident.
+  useEffect(() => {
+    if (open && isEditing) {
+      setForm(toFormData(recipe));
+      setShowExtras(hasExtras(recipe));
+      setError("");
     }
+  }, [open, isEditing, recipe]);
+
+  const set = (field: keyof typeof form) => (value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setError("");
   };
 
-  const handleIngredientChange = (index: number, value: string) => {
-    const newIngredients = [...formData.ingredients];
-    newIngredients[index] = value;
-    setFormData(prev => ({ ...prev, ingredients: newIngredients }));
-  };
+  const ingredients = parseIngredients(form.ingredients);
+  const steps = parseSteps(form.steps);
 
-  const addIngredient = () => {
-    setFormData(prev => ({
-      ...prev,
-      ingredients: [...prev.ingredients, ""]
-    }));
-  };
-
-  const removeIngredient = (index: number) => {
-    if (formData.ingredients.length > 1) {
-      const newIngredients = formData.ingredients.filter((_, i) => i !== index);
-      setFormData(prev => ({ ...prev, ingredients: newIngredients }));
-    }
-  };
-
-  const handleStepChange = (index: number, value: string) => {
-    const newSteps = [...formData.steps];
-    newSteps[index] = value;
-    setFormData(prev => ({ ...prev, steps: newSteps }));
-  };
-
-  const addStep = () => {
-    setFormData(prev => ({
-      ...prev,
-      steps: [...prev.steps, ""]
-    }));
-  };
-
-  const removeStep = (index: number) => {
-    if (formData.steps.length > 1) {
-      const newSteps = formData.steps.filter((_, i) => i !== index);
-      setFormData(prev => ({ ...prev, steps: newSteps }));
-    }
-  };
-
-  const validateForm = () => {
-    const newErrors: Record<string, string> = {};
-
-    if (!formData.title.trim()) {
-      newErrors.title = "Title is required";
-    }
-
-    if (formData.ingredients.filter(ing => ing.trim()).length === 0) {
-      newErrors.ingredients = "At least one ingredient is required";
-    }
-
-    if (formData.steps.filter(step => step.trim()).length === 0) {
-      newErrors.steps = "At least one preparation step is required";
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = async () => {
-    if (!validateForm()) return;
-
-    setIsSubmitting(true);
-
-    try {
-      const payload = {
-        ...formData,
-        ingredients: formData.ingredients.filter(ing => ing.trim()),
-        steps: formData.steps.filter(step => step.trim()).join('\n'),
-        tags: formData.tags.split(",").map(tag => tag.trim()).filter(tag => tag),
-      };
-
-      const url = isEditing ? `/api/recipes/${recipe?.id}` : "/api/recipes";
-      const method = isEditing ? "PUT" : "POST";
-
-      const response = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (response.ok) {
-        onClose();
-        if (isEditing) {
-          // For editing, refresh the current page
-          window.location.reload();
-        } else {
-          router.push("/");
-        }
-      } else {
-        const error = await response.json();
-        setErrors({ submit: error.message || "Failed to save recipe" });
-      }
-    } catch (error) {
-      setErrors({ submit: "An error occurred while saving the recipe" });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const mealTypeOptions = [
-    { value: "breakfast", label: "Breakfast", icon: WbSunny, color: "#f59e0b" },
-    { value: "lunch", label: "Lunch", icon: LocalDining, color: "#10b981" },
-    { value: "dinner", label: "Dinner", icon: Brightness3, color: "#8b5cf6" },
-    { value: "snack", label: "Snacks", icon: Fastfood, color: "#f97316" },
-    { value: "other", label: "Other", icon: Star, color: "#6366f1" },
-  ];
-
-  const handleClose = () => {
-    setFormData({
-      title: "",
-      description: "",
-      mealType: "breakfast" as MealType,
-      ingredients: [""],
-      steps: [""],
-      tags: "",
-      imageUrl: "",
-    });
-    setErrors({});
+  const close = () => {
+    setError("");
     onClose();
+  };
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const title = form.title.trim();
+    if (!title || steps.length === 0) {
+      setError(title ? "Add a step to save." : steps.length ? "Add a name to save." : "Add a name and a step to save.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await sendJson(isEditing ? `/api/recipes/${recipe?.id}` : "/api/recipes", isEditing ? "PUT" : "POST", {
+        title,
+        description: form.description.trim(),
+        mealType: form.mealType,
+        ingredients,
+        steps: steps.join("\n"),
+        tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        imageUrl: form.imageUrl,
+      });
+      onClose();
+      if (!isEditing) {
+        setForm(toFormData());
+        setShowExtras(false);
+      }
+      router.refresh();
+    } catch {
+      setError("Couldn't save the recipe. Try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <Dialog
       open={open}
-      onClose={handleClose}
-      maxWidth="md"
+      onClose={close}
+      maxWidth="sm"
       fullWidth
       fullScreen={isMobile}
-      TransitionComponent={Fade}
-      sx={{
-        '& .MuiDialog-paper': {
-          borderRadius: isMobile ? 0 : 3,
-          maxHeight: '90vh',
-        },
-      }}
+      aria-labelledby="recipe-form-title"
+      slotProps={{ paper: { component: "form", onSubmit: save, noValidate: true } as object }}
     >
-      <DialogTitle
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          pb: 1,
-          background: `linear-gradient(135deg, ${theme.palette.primary.main}20, ${theme.palette.secondary.main}20)`,
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Restaurant color="primary" />
-          <Typography variant="h5" component="div" fontWeight={600}>
-            {isEditing ? "Edit Recipe" : "Create New Recipe"}
-          </Typography>
-        </Box>
-        <IconButton onClick={handleClose} size="small">
-          <Close />
-        </IconButton>
+      <DialogTitle id="recipe-form-title" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.5rem" }}>
+        {isEditing ? "Edit recipe" : "Add a recipe"}
+        <IconButton onClick={close} aria-label="Close"><Close /></IconButton>
       </DialogTitle>
 
-      <DialogContent sx={{ pt: 3 }}>
-        <Stack spacing={3}>
-          {/* Title */}
+      <DialogContent>
+        <Stack spacing={2.5} sx={{ pt: 1 }}>
           <TextField
             fullWidth
-            label="Recipe Title"
-            value={formData.title}
-            onChange={(e) => handleInputChange("title", e.target.value)}
-            error={!!errors.title}
-            helperText={errors.title}
-            required
-            variant="outlined"
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            label="Name"
+            value={form.title}
+            onChange={(event) => set("title")(event.target.value)}
+            slotProps={{ htmlInput: { maxLength: 255 } }}
           />
-
-          {/* Description */}
+          <MealTypeToggle value={form.mealType} onChange={set("mealType")} />
           <TextField
             fullWidth
-            label="Description"
-            value={formData.description}
-            onChange={(e) => handleInputChange("description", e.target.value)}
             multiline
-            rows={2}
-            variant="outlined"
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            minRows={5}
+            maxRows={14}
+            label="Ingredients"
+            placeholder={"200g orzo\n1 lemon"}
+            helperText={ingredients.length ? counted(ingredients.length, "ingredient") : "Type or paste, one per line"}
+            value={form.ingredients}
+            onChange={(event) => set("ingredients")(event.target.value)}
           />
-
-          {/* Meal Type */}
-          <Box>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-              Meal Type *
-            </Typography>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 2 }}>
-              {mealTypeOptions.map((option) => {
-                const IconComponent = option.icon;
-                const isSelected = formData.mealType === option.value;
-                
-                return (
-                  <Card
-                    key={option.value}
-                    onClick={() => handleInputChange("mealType", option.value)}
-                    sx={{
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease-in-out',
-                      border: isSelected ? `2px solid ${option.color}` : '2px solid transparent',
-                      backgroundColor: isSelected ? `${option.color}15` : 'background.paper',
-                      '&:hover': {
-                        transform: 'translateY(-2px)',
-                        boxShadow: theme.shadows[8],
-                      },
-                    }}
-                  >
-                    <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                      <IconComponent 
-                        sx={{ 
-                          fontSize: 32, 
-                          color: isSelected ? option.color : 'text.secondary',
-                          mb: 1 
-                        }} 
-                      />
-                      <Typography 
-                        variant="body2" 
-                        fontWeight={isSelected ? 600 : 400}
-                        color={isSelected ? option.color : 'text.primary'}
-                      >
-                        {option.label}
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </Box>
-          </Box>
-
-          {/* Ingredients */}
-          <Box>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-              Ingredients *
-            </Typography>
-            <Stack spacing={2}>
-              {formData.ingredients.map((ingredient, index) => (
-                <Box key={index} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                  <TextField
-                    fullWidth
-                    value={ingredient}
-                    onChange={(e) => handleIngredientChange(index, e.target.value)}
-                    placeholder={`Ingredient ${index + 1}`}
-                    variant="outlined"
-                    size="small"
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
-                  />
-                  {formData.ingredients.length > 1 && (
-                    <IconButton
-                      onClick={() => removeIngredient(index)}
-                      color="error"
-                      size="small"
-                    >
-                      <Remove />
-                    </IconButton>
-                  )}
-                </Box>
-              ))}
-              <Button
-                startIcon={<Add />}
-                onClick={addIngredient}
-                variant="outlined"
-                size="small"
-                sx={{ alignSelf: 'flex-start', borderRadius: 2 }}
-              >
-                Add Ingredient
-              </Button>
-              {errors.ingredients && (
-                <Typography variant="caption" color="error">
-                  {errors.ingredients}
-                </Typography>
-              )}
-            </Stack>
-          </Box>
-
-          {/* Steps */}
-          <Box>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-              Preparation Steps *
-            </Typography>
-            <Stack spacing={2}>
-              {formData.steps.map((step, index) => (
-                <Box key={index} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                  <Box sx={{ 
-                    minWidth: 32, 
-                    height: 32, 
-                    borderRadius: '50%', 
-                    backgroundColor: 'primary.main', 
-                    color: 'white',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '0.875rem',
-                    fontWeight: 600,
-                    mt: 1
-                  }}>
-                    {index + 1}
-                  </Box>
-                  <TextField
-                    fullWidth
-                    value={step}
-                    onChange={(e) => handleStepChange(index, e.target.value)}
-                    placeholder={`Step ${index + 1} instructions...`}
-                    variant="outlined"
-                    multiline
-                    rows={2}
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
-                  />
-                  {formData.steps.length > 1 && (
-                    <IconButton
-                      onClick={() => removeStep(index)}
-                      color="error"
-                      size="small"
-                      sx={{ mt: 1 }}
-                    >
-                      <Remove />
-                    </IconButton>
-                  )}
-                </Box>
-              ))}
-              <Button
-                startIcon={<Add />}
-                onClick={addStep}
-                variant="outlined"
-                size="small"
-                sx={{ alignSelf: 'flex-start', borderRadius: 2 }}
-              >
-                Add Step
-              </Button>
-              {errors.steps && (
-                <Typography variant="caption" color="error">
-                  {errors.steps}
-                </Typography>
-              )}
-            </Stack>
-          </Box>
-
-          {/* Tags */}
           <TextField
             fullWidth
-            label="Tags"
-            value={formData.tags}
-            onChange={(e) => handleInputChange("tags", e.target.value)}
-            placeholder="healthy, quick, vegetarian (comma separated)"
-            variant="outlined"
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            multiline
+            minRows={5}
+            maxRows={14}
+            label="Method"
+            placeholder={"Fry the chicken for 5 minutes\nAdd the orzo and stock"}
+            helperText={steps.length ? counted(steps.length, "step") : "Type or paste, one step per line"}
+            value={form.steps}
+            onChange={(event) => set("steps")(event.target.value)}
           />
-
-          {/* Image Upload */}
-          <ImageUpload
-            value={formData.imageUrl}
-            onChange={(url) => handleInputChange("imageUrl", url)}
-            label="Recipe Image"
-          />
-
-          {/* Submit Error */}
-          {errors.submit && (
-            <Typography variant="body2" color="error" sx={{ textAlign: 'center' }}>
-              {errors.submit}
-            </Typography>
-          )}
+          <Box>
+            <Button
+              onClick={() => setShowExtras((shown) => !shown)}
+              aria-expanded={showExtras}
+              endIcon={<ExpandMore sx={{ transform: showExtras ? "rotate(180deg)" : "none" }} />}
+              sx={{ minHeight: 44 }}
+            >
+              Add a photo, description or tags
+            </Button>
+            <Collapse in={showExtras} unmountOnExit>
+              <Stack spacing={2.5} sx={{ pt: 1.5 }}>
+                <ImageUpload value={form.imageUrl} onChange={set("imageUrl")} label="Photo" />
+                <TextField fullWidth multiline minRows={2} label="Description" value={form.description} onChange={(event) => set("description")(event.target.value)} />
+                <TextField fullWidth label="Tags" helperText="Separate them with commas" value={form.tags} onChange={(event) => set("tags")(event.target.value)} />
+              </Stack>
+            </Collapse>
+          </Box>
         </Stack>
       </DialogContent>
 
-      <Divider />
-
-      <DialogActions sx={{ p: 3, gap: 2 }}>
-        <Button
-          onClick={handleClose}
-          variant="outlined"
-          sx={{ borderRadius: 2, minWidth: 100 }}
-        >
-          Cancel
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disabled={isSubmitting}
-          sx={{ 
-            borderRadius: 2, 
-            minWidth: 120,
-            background: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`,
-          }}
-        >
-          {isSubmitting ? "Saving..." : isEditing ? "Update Recipe" : "Create Recipe"}
+      <DialogActions sx={{ display: "block", px: 3, pt: 1.5, pb: "calc(16px + env(safe-area-inset-bottom))", borderTop: 1, borderColor: "divider" }}>
+        {error && <Typography role="alert" color="error" sx={{ mb: 1 }}>{error}</Typography>}
+        <Button type="submit" fullWidth variant="contained" disabled={saving} sx={{ minHeight: 48 }}>
+          {saving ? "Saving…" : isEditing ? "Save changes" : "Save recipe"}
         </Button>
       </DialogActions>
     </Dialog>

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/utils";
 import { recipeQueries } from "@/lib/db/queries";
+import { isForeignKeyError } from "@/lib/db/errors";
+import { refreshCurrentShoppingList } from "@/lib/services/shopping-list-generator";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -50,6 +52,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       );
     }
 
+    // The recipe is saved by now, so a problem with the list must not report the edit as failed.
+    await refreshCurrentShoppingList(userId).catch((error) => console.error("Error refreshing shopping list:", error));
     return NextResponse.json(updatedRecipe);
   } catch (error) {
     console.error("Error updating recipe:", error);
@@ -75,6 +79,12 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (isForeignKeyError(error)) {
+      return NextResponse.json(
+        { error: "This recipe is in a meal plan. Remove it from the plan first." },
+        { status: 409 }
+      );
+    }
     console.error("Error deleting recipe:", error);
     return NextResponse.json(
       { error: "Failed to delete recipe" },

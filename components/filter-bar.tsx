@@ -1,113 +1,86 @@
 "use client";
 
-import { useState } from "react";
-import {
-  TextField,
-  InputAdornment,
-  IconButton,
-  Stack,
-  Box,
-  Chip
-} from "@mui/material";
-import { Search, Clear } from "@mui/icons-material";
+import { useEffect, useRef, useState } from "react";
+import { Box, Chip, IconButton, InputAdornment, Stack, TextField } from "@mui/material";
+import { Clear, Search } from "@mui/icons-material";
+import { MEAL_TYPES } from "@/lib/meal-types";
 
 interface FilterBarProps {
   onMealTypeChange: (mealType: string) => void;
   onSearchChange: (search: string) => void;
   selectedMealType: string;
-  searchTerm: string;
 }
 
-const mealTypes = [
-  { value: "all", label: "All Meals", icon: "🍽️" },
-  { value: "breakfast", label: "Breakfast", icon: "🌅" },
-  { value: "lunch", label: "Lunch", icon: "☀️" },
-  { value: "dinner", label: "Dinner", icon: "🌙" },
-  { value: "snack", label: "Snacks", icon: "🍿" },
-  { value: "other", label: "Other", icon: "✨" },
-];
+const FILTERS = [{ value: "all", label: "All" }, ...MEAL_TYPES];
 
-export function FilterBar({
-  onMealTypeChange,
-  onSearchChange,
-  selectedMealType,
-  searchTerm
-}: FilterBarProps) {
-  const [localSearch, setLocalSearch] = useState(searchTerm);
+export function FilterBar({ onMealTypeChange, onSearchChange, selectedMealType }: FilterBarProps) {
+  const [text, setText] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSearchChange(localSearch);
-  };
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-  const handleSearchChange = (value: string) => {
-    setLocalSearch(value);
-    const timeoutId = setTimeout(() => {
-      onSearchChange(value);
-    }, 300);
-
-    return () => clearTimeout(timeoutId);
+  const search = (value: string, delay = 0) => {
+    setText(value);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onSearchChange(value.trim()), delay);
   };
 
   return (
-    <Stack spacing={3}>
-      <Box>
-        <Box sx={{ mb: 1, fontSize: '0.875rem', fontWeight: 600, color: 'text.secondary' }}>
-          Meal Type
-        </Box>
-        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-          {mealTypes.map((type) => (
-            <Chip
-              key={type.value}
-              label={`${type.icon} ${type.label}`}
-              onClick={() => onMealTypeChange(type.value)}
-              variant={selectedMealType === type.value ? "filled" : "outlined"}
-              color={selectedMealType === type.value ? "primary" : "default"}
-              sx={{
-                transition: 'all 0.2s ease',
-                '&:hover': {
-                  transform: 'translateY(-1px)',
-                  boxShadow: 2,
-                }
-              }}
-            />
-          ))}
-        </Stack>
-      </Box>
-
-      <Box component="form" onSubmit={handleSearchSubmit} sx={{ maxWidth: 400 }}>
+    <Stack sx={{ gap: 2 }}>
+      <Box
+        component="form"
+        role="search"
+        onSubmit={(e: React.FormEvent) => {
+          e.preventDefault();
+          search(text);
+        }}
+        sx={{ maxWidth: { md: 480 } }}
+      >
         <TextField
           fullWidth
-          size="small"
-          placeholder="Search recipes..."
-          value={localSearch}
-          onChange={(e) => handleSearchChange(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <Search />
-              </InputAdornment>
-            ),
-            endAdornment: localSearch && (
-              <InputAdornment position="end">
-                <IconButton
-                  size="small"
-                  onClick={() => {
-                    setLocalSearch("");
-                    onSearchChange("");
-                  }}
-                >
-                  <Clear />
-                </IconButton>
-              </InputAdornment>
-            ),
-          }}
-          sx={{
-            '& .MuiOutlinedInput-root': {
-              borderRadius: 2,
-            }
+          placeholder="Search by name, tag or ingredient"
+          value={text}
+          onChange={(e) => search(e.target.value, 300)}
+          slotProps={{
+            htmlInput: { "aria-label": "Search recipes" },
+            input: {
+              sx: { height: 48, borderRadius: "12px" },
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search />
+                </InputAdornment>
+              ),
+              endAdornment: text && (
+                <InputAdornment position="end">
+                  <IconButton aria-label="Clear search" onClick={() => search("")}>
+                    <Clear />
+                  </IconButton>
+                </InputAdornment>
+              ),
+            },
           }}
         />
+      </Box>
+
+      <Box
+        role="group"
+        aria-label="Filter by meal"
+        sx={{ display: "flex", gap: 1, overflowX: "auto", mx: -2, px: 2, scrollbarWidth: "none" }}
+      >
+        {FILTERS.map(({ value, label }) => {
+          const selected = selectedMealType === value;
+          return (
+            <Chip
+              key={value}
+              label={label}
+              onClick={() => onMealTypeChange(value)}
+              aria-pressed={selected}
+              variant={selected ? "filled" : "outlined"}
+              color={selected ? "primary" : "default"}
+              sx={{ flex: "none", height: 44, px: 0.5, borderRadius: "22px", fontSize: "0.9375rem", fontWeight: 500 }}
+            />
+          );
+        })}
       </Box>
     </Stack>
   );

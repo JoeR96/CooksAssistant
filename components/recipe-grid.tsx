@@ -1,51 +1,30 @@
+import { Box, Skeleton, Typography } from "@mui/material";
 import { Recipe } from "@/lib/db/types";
 import { RecipeCard } from "./recipe-card";
-import {
-  Card,
-  CardContent,
-  Skeleton,
-  Box,
-  Typography,
-  Stack
-} from "@mui/material";
 
 interface RecipeGridProps {
   recipes: Recipe[];
   isLoading?: boolean;
+  isFiltered?: boolean;
 }
 
-export function RecipeGrid({ recipes, isLoading = false }: RecipeGridProps) {
+const gridSx = {
+  display: "grid",
+  gridTemplateColumns: {
+    xs: "repeat(2, minmax(0, 1fr))",
+    sm: "repeat(3, minmax(0, 1fr))",
+    md: "repeat(4, minmax(0, 1fr))",
+    lg: "repeat(5, minmax(0, 1fr))",
+  },
+  gap: { xs: 1.5, sm: 2 },
+};
+
+export function RecipeGrid({ recipes, isLoading = false, isFiltered = false }: RecipeGridProps) {
   if (isLoading) {
     return (
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: {
-            xs: 'repeat(2, 1fr)',
-            sm: 'repeat(3, 1fr)',
-            md: 'repeat(4, 1fr)',
-            lg: 'repeat(5, 1fr)',
-            xl: 'repeat(6, 1fr)',
-          },
-          gap: 3,
-        }}
-      >
+      <Box sx={gridSx} aria-busy="true" aria-label="Loading recipes">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Card key={i} sx={{ height: '100%' }}>
-            <Skeleton variant="rectangular" height={200} />
-            <CardContent>
-              <Skeleton variant="text" height={24} sx={{ mb: 1 }} />
-              <Skeleton variant="text" height={20} width="75%" sx={{ mb: 2 }} />
-              <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-                <Skeleton variant="rounded" width={60} height={20} />
-                <Skeleton variant="rounded" width={40} height={20} />
-              </Stack>
-              <Stack direction="row" justifyContent="space-between">
-                <Skeleton variant="text" width={60} />
-                <Skeleton variant="text" width={50} />
-              </Stack>
-            </CardContent>
-          </Card>
+          <Skeleton key={i} variant="rounded" height={200} sx={{ borderRadius: "16px" }} />
         ))}
       </Box>
     );
@@ -53,47 +32,21 @@ export function RecipeGrid({ recipes, isLoading = false }: RecipeGridProps) {
 
   if (recipes.length === 0) {
     return (
-      <Box sx={{ textAlign: 'center', py: 8 }}>
-        <Typography variant="h2" sx={{ fontSize: '4rem', opacity: 0.3, mb: 3 }}>
-          📚
+      <Box sx={{ py: 6 }}>
+        <Typography variant="h5" component="h2" sx={{ mb: 1 }}>
+          {isFiltered ? "No recipes match" : "No recipes yet"}
         </Typography>
-        <Typography variant="h5" sx={{ fontWeight: 600, mb: 2 }}>
-          No recipes found
-        </Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-          Get started by adding your first recipe to your collection.
+        <Typography color="text.secondary">
+          {isFiltered ? "Try another word, or choose All." : "Recipes you add will appear here."}
         </Typography>
       </Box>
     );
   }
 
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: {
-          xs: 'repeat(2, 1fr)',
-          sm: 'repeat(3, 1fr)',
-          md: 'repeat(4, 1fr)',
-          lg: 'repeat(5, 1fr)',
-          xl: 'repeat(6, 1fr)',
-        },
-        gap: 3,
-        alignItems: 'stretch', // This ensures all grid items have the same height
-      }}
-    >
-      {recipes.map((recipe, index) => (
-        <Box
-          key={recipe.id}
-          sx={{
-            animation: 'fadeIn 0.6s ease-out',
-            animationDelay: `${index * 0.05}s`,
-            animationFillMode: 'both',
-            display: 'flex', // Make each grid item a flex container
-          }}
-        >
-          <RecipeCard recipe={recipe} />
-        </Box>
+    <Box sx={gridSx}>
+      {recipes.map((recipe) => (
+        <RecipeCard key={recipe.id} recipe={recipe} />
       ))}
     </Box>
   );

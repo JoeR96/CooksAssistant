@@ -17,6 +17,7 @@ const isPublicRoute = createRouteMatcher([
   '/',
   '/recipes',
   '/recipes/:id', // recipe detail (single segment)
+  '/recipes/:id/cook',
 ]);
 
 export default clerkMiddleware(async (auth, request) => {

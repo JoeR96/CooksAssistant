@@ -1,50 +1,28 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
-import { mealPlanQueries } from '@/lib/db/queries';
-import { Container, Typography, Card, CardContent, Stack } from '@mui/material';
+import { Header } from '@/components/header';
+import { MealPlanner } from '@/components/meal-planner';
+import { addDays, isDay, today, weekLabel, weekStart } from '@/lib/dates';
+import { plannedMealQueries, shoppingListQueries } from '@/lib/db/queries';
 
-export default async function MealPlansPage() {
+export default async function MealPlansPage({ searchParams }: { searchParams: Promise<{ week?: string | string[] }> }) {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const plans = await mealPlanQueries.listByUser(userId);
+  const { week } = await searchParams;
+  const now = today();
+  const monday = weekStart(isDay(week) ? week : now);
+  const thisWeek = weekStart(now);
+  const [meals, list] = await Promise.all([
+    plannedMealQueries.listBetween(userId, monday, addDays(monday, 6)),
+    shoppingListQueries.getCurrent(userId),
+  ]);
 
+  const title = monday === thisWeek ? 'This week' : monday === addDays(thisWeek, 7) ? 'Next week' : 'Plan';
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 4 }}>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>Meal Plans</Typography>
-      </Stack>
-
-      {plans.length === 0 ? (
-        <Card>
-          <CardContent>
-            <Typography color="text.secondary">
-              No meal plans yet. Create one via <code>POST /api/meal-plans</code> with name, startDate, endDate.
-              Rich UI to follow.
-            </Typography>
-          </CardContent>
-        </Card>
-      ) : (
-        <Stack spacing={2}>
-          {plans.map(plan => (
-            <Link
-              key={plan.id}
-              href={`/meal-plans/${plan.id}`}
-              style={{ textDecoration: 'none' }}
-            >
-              <Card sx={{ '&:hover': { boxShadow: 4 } }}>
-                <CardContent>
-                  <Typography variant="h6" sx={{ fontWeight: 500 }}>{plan.name}</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {plan.startDate} – {plan.endDate}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </Stack>
-      )}
-    </Container>
+    <>
+      <Header title={title} subtitle={weekLabel(monday)} />
+      <MealPlanner key={monday} monday={monday} today={now} meals={meals} shoppingPlanId={list?.mealPlanId ?? null} />
+    </>
   );
 }

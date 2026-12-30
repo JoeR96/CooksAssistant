@@ -1,11 +1,11 @@
-import { eq, and, or, desc, ilike, asc } from 'drizzle-orm';
+import { eq, and, or, desc, ilike, asc, sql, inArray, gte, lte } from 'drizzle-orm';
 import { db } from './index';
 import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems } from './schema';
 import {
   Recipe, NewRecipe,
   RecipeNote, NewRecipeNote,
   MealType,
-  MealPlan, NewMealPlan, MealPlanWithMeals,
+  MealPlan, NewMealPlan, MealPlanWithMeals, PlannedMealWithTitle,
   PlannedMeal, NewPlannedMeal, PlannedMealStatus,
   ShoppingList, NewShoppingList, ShoppingListWithItems,
   ShoppingListItem, NewShoppingListItem,
@@ -22,34 +22,23 @@ export const recipeQueries = {
     return db.select().from(recipes).orderBy(desc(recipes.createdAt));
   },
 
-  async getByMealType(userId: string, mealType: MealType): Promise<Recipe[]> {
-    return db.select()
-      .from(recipes)
-      .where(and(eq(recipes.createdBy, userId), eq(recipes.mealType, mealType)))
-      .orderBy(desc(recipes.createdAt));
-  },
-
-  async getByMealTypePublic(mealType: MealType): Promise<Recipe[]> {
-    return db.select()
-      .from(recipes)
-      .where(eq(recipes.mealType, mealType))
-      .orderBy(desc(recipes.createdAt));
-  },
-
-  async search(userId: string, term: string): Promise<Recipe[]> {
+  /** Filters by meal type and search term together. Leave out `userId` to search everyone's recipes. */
+  async find({ userId, mealType, term }: { userId?: string; mealType?: MealType; term?: string }): Promise<Recipe[]> {
+    const pattern = `%${term}%`;
     return db.select()
       .from(recipes)
       .where(and(
-        eq(recipes.createdBy, userId),
-        or(ilike(recipes.title, `%${term}%`), ilike(recipes.description, `%${term}%`))
+        userId ? eq(recipes.createdBy, userId) : undefined,
+        mealType ? eq(recipes.mealType, mealType) : undefined,
+        term
+          ? or(
+              ilike(recipes.title, pattern),
+              ilike(recipes.description, pattern),
+              sql`exists (select 1 from json_array_elements_text(${recipes.tags}) as tag where tag ilike ${pattern})`,
+              sql`exists (select 1 from json_array_elements_text(${recipes.ingredients}) as ingredient where ingredient ilike ${pattern})`,
+            )
+          : undefined,
       ))
-      .orderBy(desc(recipes.createdAt));
-  },
-
-  async searchPublic(term: string): Promise<Recipe[]> {
-    return db.select()
-      .from(recipes)
-      .where(or(ilike(recipes.title, `%${term}%`), ilike(recipes.description, `%${term}%`)))
       .orderBy(desc(recipes.createdAt));
   },
 
@@ -148,12 +137,27 @@ export const mealPlanQueries = {
       .from(plannedMeals)
       .innerJoin(recipes, eq(plannedMeals.recipeId, recipes.id))
       .where(eq(plannedMeals.mealPlanId, id))
-      .orderBy(asc(plannedMeals.scheduledDate));
+      .orderBy(asc(plannedMeals.scheduledDate), asc(plannedMeals.mealType), asc(plannedMeals.createdAt));
 
     return {
       ...planResult[0],
       meals: mealsResult.map(r => ({ ...r.meal, recipe: r.recipe })),
     };
+  },
+
+  async findOrCreate(plan: NewMealPlan): Promise<MealPlan> {
+    return db.transaction(async (tx) => {
+      // Two quick taps must not create the same week twice.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`meal-plan:${plan.userId}:${plan.startDate}`}))`);
+      const existing = await tx.select()
+        .from(mealPlans)
+        .where(and(eq(mealPlans.userId, plan.userId), eq(mealPlans.startDate, plan.startDate), eq(mealPlans.endDate, plan.endDate)))
+        .orderBy(asc(mealPlans.createdAt))
+        .limit(1);
+      if (existing[0]) return existing[0];
+      const created = await tx.insert(mealPlans).values(plan).returning();
+      return created[0];
+    });
   },
 
   async create(plan: NewMealPlan): Promise<MealPlan> {
@@ -178,6 +182,17 @@ export const mealPlanQueries = {
 };
 
 export const plannedMealQueries = {
+  /** Every meal the user has planned from one day to another, whichever Meal Plan holds it. */
+  async listBetween(userId: string, startDate: string, endDate: string): Promise<PlannedMealWithTitle[]> {
+    const rows = await db.select({ meal: plannedMeals, title: recipes.title })
+      .from(plannedMeals)
+      .innerJoin(mealPlans, eq(plannedMeals.mealPlanId, mealPlans.id))
+      .innerJoin(recipes, eq(plannedMeals.recipeId, recipes.id))
+      .where(and(eq(mealPlans.userId, userId), gte(plannedMeals.scheduledDate, startDate), lte(plannedMeals.scheduledDate, endDate)))
+      .orderBy(asc(plannedMeals.scheduledDate), asc(plannedMeals.mealType), asc(plannedMeals.createdAt));
+    return rows.map(({ meal, title }) => ({ ...meal, title }));
+  },
+
   async addMeal(planId: string, userId: string, meal: Omit<NewPlannedMeal, 'mealPlanId'>): Promise<PlannedMeal | null> {
     // Verify plan ownership
     const plan = await db.select().from(mealPlans)
@@ -239,7 +254,7 @@ export const shoppingListQueries = {
     const itemsResult = await db.select()
       .from(shoppingListItems)
       .where(eq(shoppingListItems.shoppingListId, listResult[0].id))
-      .orderBy(asc(shoppingListItems.checked), asc(shoppingListItems.name));
+      .orderBy(asc(shoppingListItems.name), asc(shoppingListItems.createdAt));
 
     return { ...listResult[0], items: itemsResult };
   },
@@ -249,26 +264,54 @@ export const shoppingListQueries = {
     return result[0];
   },
 
-  async replaceItems(listId: string, userId: string, items: Omit<NewShoppingListItem, 'shoppingListId'>[]): Promise<ShoppingListItem[]> {
-    // Verify ownership
-    const list = await db.select().from(shoppingLists)
-      .where(and(eq(shoppingLists.id, listId), eq(shoppingLists.userId, userId)))
-      .limit(1);
-    if (!list[0]) return [];
+  /**
+   * Makes the list's planned items match what `loadItems` returns. Items still wanted keep their row, so ticks survive,
+   * and items the user typed in are left alone. Moving to a different plan starts it afresh: old planned
+   * items and anything already ticked go.
+   */
+  async syncPlannedItems(
+    userId: string,
+    plan: Pick<MealPlan, 'id' | 'name'>,
+    loadItems: () => Promise<{ name: string; recipeId: string | null }[]>,
+  ): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shopping-list:${userId}`}))`);
+      // Read inside the lock, so that of two quick plan changes the later one always wins.
+      const items = await loadItems();
 
-    await db.delete(shoppingListItems).where(eq(shoppingListItems.shoppingListId, listId));
+      const current = await tx.select().from(shoppingLists)
+        .where(eq(shoppingLists.userId, userId))
+        .orderBy(desc(shoppingLists.updatedAt))
+        .limit(1);
+      const list = current[0]
+        ?? (await tx.insert(shoppingLists).values({ userId, mealPlanId: plan.id, name: plan.name }).returning())[0];
 
-    if (items.length === 0) return [];
+      if (list.mealPlanId !== null && list.mealPlanId !== plan.id) {
+        await tx.delete(shoppingListItems)
+          .where(and(
+            eq(shoppingListItems.shoppingListId, list.id),
+            or(eq(shoppingListItems.fromPlan, true), eq(shoppingListItems.checked, true)),
+          ));
+      }
 
-    const inserted = await db.insert(shoppingListItems)
-      .values(items.map(item => ({ ...item, shoppingListId: listId })))
-      .returning();
+      const existing = await tx.select().from(shoppingListItems)
+        .where(and(eq(shoppingListItems.shoppingListId, list.id), eq(shoppingListItems.fromPlan, true)));
+      const wanted = new Set(items.map((item) => item.name.toLowerCase()));
+      const have = new Set(existing.map((item) => item.name.toLowerCase()));
 
-    await db.update(shoppingLists)
-      .set({ updatedAt: new Date() })
-      .where(eq(shoppingLists.id, listId));
+      const stale = existing.filter((item) => !wanted.has(item.name.toLowerCase())).map((item) => item.id);
+      if (stale.length > 0) await tx.delete(shoppingListItems).where(inArray(shoppingListItems.id, stale));
 
-    return inserted;
+      const missing = items.filter((item) => !have.has(item.name.toLowerCase()));
+      if (missing.length > 0) {
+        await tx.insert(shoppingListItems)
+          .values(missing.map((item) => ({ ...item, shoppingListId: list.id, fromPlan: true })));
+      }
+
+      await tx.update(shoppingLists)
+        .set({ mealPlanId: plan.id, name: plan.name, updatedAt: new Date() })
+        .where(eq(shoppingLists.id, list.id));
+    });
   },
 
   async addItem(listId: string, userId: string, item: Omit<NewShoppingListItem, 'shoppingListId'>): Promise<ShoppingListItem | null> {

@@ -14,13 +14,14 @@ export function AddRecipeButton() {
     <>
       <Button
         variant="contained"
-        size="small"
         startIcon={<Add />}
         onClick={() => setIsModalOpen(true)}
         sx={{ 
-          borderRadius: 2,
+          borderRadius: '12px',
+          height: 44,
+          whiteSpace: 'nowrap',
           textTransform: 'none',
-          fontWeight: 500,
+          fontWeight: 600,
         }}
       >
         {isMobile ? 'Add' : 'Add Recipe'}
