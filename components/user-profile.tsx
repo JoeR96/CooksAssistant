@@ -45,7 +45,7 @@ export function UserProfile() {
       afterSignOutUrl="/"
     >
       <UserButton.MenuItems>
-        <UserButton.Link label="Connect Claude" href="/connect" labelIcon={<AutoAwesome sx={{ fontSize: 16 }} />} />
+        <UserButton.Link label="Connect BigClaude" href="/connect" labelIcon={<AutoAwesome sx={{ fontSize: 16 }} />} />
       </UserButton.MenuItems>
     </UserButton>
   );

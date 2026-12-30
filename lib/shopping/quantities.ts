@@ -13,6 +13,25 @@ export function formatQuantity(amount: number, unit = ""): string {
   return `${whole} ${whole === 1 || NEVER_PLURAL.has(unit) ? unit : plural(unit)}`;
 }
 
+const FRACTIONS: Record<number, string> = { 0.25: "¼", 0.5: "½", 0.75: "¾" };
+
+/** An amount to cook with, which must not be rounded up: "1300g", "7½ tsp", "½". */
+function cookingQuantity(amount: number, unit: string): string {
+  const rounded = Number(amount.toFixed(2));
+  const whole = Math.floor(rounded);
+  const fraction = FRACTIONS[Number((rounded - whole).toFixed(2))];
+  if (unit === "g" || unit === "ml") return `${rounded}${unit}`;
+  const number = fraction ? `${whole || ""}${fraction}` : String(rounded);
+  return unit ? `${number} ${rounded <= 1 || NEVER_PLURAL.has(unit) ? unit : plural(unit)}` : number;
+}
+
+/** Adds up a recipe's own amounts. Teaspoons and tablespoons are left as they are. */
+export function formatForCooking(amounts: IngredientAmount[]): string {
+  const totals = new Map<string, number>();
+  for (const { amount, unit } of amounts) totals.set(unit, (totals.get(unit) ?? 0) + amount);
+  return [...totals].map(([unit, amount]) => cookingQuantity(amount, unit)).join(SEPARATOR);
+}
+
 /** Adds amounts up. Ones that don't share a unit are kept side by side, such as "200g + 1 tin". */
 export function formatAmounts(amounts: IngredientAmount[]): string | null {
   const totals = new Map<string, number>();

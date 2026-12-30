@@ -21,6 +21,7 @@ import { ArrowBack, Edit, FiberManualRecord, PlayArrow, YouTube } from "@mui/ico
 import { Recipe } from "@/lib/db/types";
 import { readMethod } from "@/lib/cooking";
 import { courseSuffix } from "@/lib/courses";
+import type { RecipeIngredientLine } from "@/lib/recipe-ingredients";
 import { mealTypeInfo } from "@/lib/meal-types";
 import { AddToPlanButton } from "./add-to-plan-button";
 import { DeleteRecipeButton } from "./delete-recipe-button";
@@ -30,10 +31,11 @@ import { RecipeFormModal } from "./recipe-form-modal";
 
 interface RecipeDetailClientProps {
   recipe: Recipe;
+  ingredients: RecipeIngredientLine[];
   userId: string | null;
 }
 
-export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) {
+export function RecipeDetailClient({ recipe, ingredients, userId }: RecipeDetailClientProps) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   
   const steps = readMethod(recipe.steps ?? '');
@@ -83,7 +85,7 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
               )}
             </Stack>
             <Typography sx={{ mt: 2, color: '#e6e4da' }}>
-              {meal.label}{courseSuffix(recipe.course)}{recipe.servings && ` · Serves ${recipe.servings}`} · {recipe.ingredients.length} ingredient{recipe.ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
+              {meal.label}{courseSuffix(recipe.course)}{recipe.servings && ` · Serves ${recipe.servings}`} · {ingredients.length} ingredient{ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
             </Typography>
             {recipe.description && (
               <Typography sx={{ mt: 1.5, maxWidth: 640 }}>{recipe.description}</Typography>
@@ -138,16 +140,17 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
               <Typography variant="h5" component="h2" sx={{ mb: 3, fontWeight: 600 }}>
                 Ingredients
               </Typography>
-              <List>
-                {recipe.ingredients.map((ingredient, index) => (
-                  <ListItem key={index} sx={{ py: 1 }}>
-                    <ListItemIcon sx={{ minWidth: 24 }}>
-                      <FiberManualRecord sx={{ fontSize: 8, color: 'primary.main' }} />
-                    </ListItemIcon>
-                    <ListItemText primary={ingredient} />
-                  </ListItem>
+              <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', columnCount: { xs: 1, md: 2 }, columnGap: 6 }}>
+                {ingredients.map(({ name, total, uses }) => (
+                  <Box component="li" key={name} sx={{ display: 'flex', gap: 2, py: 1.25, borderBottom: 1, borderColor: 'divider', breakInside: 'avoid' }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ overflowWrap: 'anywhere' }}>{name}</Typography>
+                      {uses.length > 0 && <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{uses.join(' · ')}</Typography>}
+                    </Box>
+                    {total && <Typography sx={{ flexShrink: 0, maxWidth: '45%', textAlign: 'right', fontWeight: 600 }}>{total}</Typography>}
+                  </Box>
                 ))}
-              </List>
+              </Box>
             </CardContent>
           </Card>
 

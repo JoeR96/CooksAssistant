@@ -4,7 +4,6 @@ import { requireAuth } from '@/lib/auth/utils';
 import { shoppingListQueries } from '@/lib/db/queries';
 
 const updateSchema = z.object({
-  name: z.string().trim().min(1).max(255),
   quantity: z.string().max(100).nullable(),
   checked: z.boolean(),
   needed: z.boolean(),

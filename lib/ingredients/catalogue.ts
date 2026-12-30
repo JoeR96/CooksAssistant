@@ -1,5 +1,6 @@
 /**
- * The one list of ingredients. Each line is the name shown on the shopping list, then any other names
+ * What the app knows about ingredient names before it looks at the user's own catalogue, which is in the
+ * `ingredients` table. It names new entries there and spots two names for one thing. Each line is the name shown on the shopping list, then any other names
  * for the same thing. Plurals, capitals and small misspellings match by themselves, so only list names
  * that are really different. Things you would buy separately, such as red onions and onions, get a line each.
  * Something that isn't here still works: it just matches on its own words.
@@ -75,7 +76,8 @@ Sweetcorn: corn, corn kernels
 Thyme: thyme sprigs, sprigs of thyme, thyme leaves
 Tomatoes: salad tomatoes, vine tomatoes
 Bacon: bacon rashers, streaky bacon
-Beef mince: minced beef, ground beef, mince beef
+Beef mince: minced beef, ground beef, mince beef, lean beef mince
+Topside beef: beef topside
 Beef brisket: brisket
 Chicken breast: chicken breast fillets
 Chicken thighs: chicken thigh fillets
@@ -83,7 +85,8 @@ Whole chicken
 Chorizo
 Cod fillets: cod
 Duck breast
-Gammon
+Chicken mince: minced chicken, ground chicken
+Gammon: honey-cured gammon, select farms british honey-cured gammon
 Ham
 King prawns
 Lamb mince: minced lamb, ground lamb
@@ -97,14 +100,21 @@ Sirloin steak: sirloin
 Steak
 Turkey breast steaks: turkey breast
 Turkey mince: minced turkey, ground turkey
-Butter: salted butter, unsalted butter
+Butter: salted butter, unsalted butter, m&s remarksable value salted butter
+Light butter
 Buttermilk
 Cheddar: cheddar cheese
+Light cheddar
+Blue stilton: stilton
+Comte: comte cheese, m&s comte cheese
+Fleur des Alpes: m&s fleur des alpes
 Cheese
 Cream cheese
+Light cream cheese
+Garlic and herb cream cheese
 Creme fraiche: crème fraîche
 Double cream: heavy cream, heavy whipping cream, thickened cream
-Eggs: free range eggs, free-range eggs, whole eggs
+Eggs: free range eggs, free-range eggs, whole eggs, egg yolks, egg whites
 Feta: feta cheese
 Greek yoghurt: greek yogurt
 Halloumi: halloumi cheese
@@ -115,24 +125,60 @@ Single cream: light cream
 Skyr: danone skyr
 Soured cream: sour cream
 Yoghurt: yogurt, natural yoghurt, plain yoghurt, natural yogurt, plain yogurt
+Low-fat yoghurt: low-fat yogurt, fat-free yoghurt
 Bagels
 Bread: toast
 Burger buns
 Naan: naan bread
-Sourdough bread: sourdough
+Ciabatta rolls: ciabatta
+Sourdough bread: sourdough, m&s collection crafted sourdough bread
 Tortilla wraps: tortillas, wraps, flour tortillas
+Low-carb wraps
 Almond milk
 Almonds
 Baking powder
 Basmati rice
 Bay leaves: bay
 BBQ sauce: barbecue sauce, barbeque sauce
+Reduced-sugar BBQ sauce: low-sugar bbq sauce
 Beef stock: beef broth
 Beef stock cubes: beef bouillon cubes
 Bicarbonate of soda: baking soda, bicarb
 Black beans
 Black pepper: ground black pepper, cracked black pepper, pepper
-Breadcrumbs: bread crumbs
+Breadcrumbs: bread crumbs, white breadcrumbs
+Panko breadcrumbs: panko
+Biscoff biscuits: lotus biscoff biscuits, biscoff cookies
+Biscoff protein powder
+Biscoff spread
+Black sesame seeds: black sesame
+Buffalo hot sauce: buffalo sauce
+Chilli garlic sauce
+Chinese five-spice: five spice, chinese five spice, five-spice
+Chipotle paste
+Chocolate protein shake
+Cooking spray: oil spray, spray oil
+White wine: dry white wine
+Evaporated milk: light evaporated milk
+Garlic paste
+Ginger paste
+Gochujang: gochujang paste
+High-protein chocolate milk
+Hoisin sauce
+Italian herbs: italian seasoning
+Kimchi
+Monk fruit sweetener
+Peri peri marinade: nando's medium peri peri marinade
+Peri peri rub: nando's peri peri rub
+Peri peri sauce: nando's sauce
+Sriracha
+Sugar-free syrup
+Sumac
+Sun-dried tomatoes: sun-dried tomatoes in oil, sundried tomatoes
+Tagliatelle
+Vanilla protein powder: vanilla ice cream protein powder
+Xanthan gum
+Fig and honey chutney: sticky hot honey and fig chutney, m&s sticky hot honey and fig chutney
 Brown sugar: light brown sugar, soft brown sugar
 Butter beans: lima beans
 Cardamom
@@ -147,7 +193,8 @@ Chocolate
 Dark chocolate
 Milk chocolate
 Cinnamon: ground cinnamon
-Cocoa powder: cocoa
+Cocoa powder: cocoa, unsweetened cocoa powder
+Dark cocoa powder: black cocoa powder, unsweetened dark cocoa powder
 Coconut milk
 Cornflour: cornstarch, corn starch
 Couscous
@@ -177,6 +224,7 @@ Long grain rice
 Macaroni
 Maple syrup
 Mayonnaise: mayo
+Light mayonnaise: light mayo
 Mustard
 Noodles
 Olive oil
@@ -194,7 +242,7 @@ Quinoa
 Rice: white rice
 Rice vinegar: rice wine vinegar
 Risotto rice: arborio rice
-Salt: table salt, fine salt
+Salt: table salt, fine salt, kosher salt
 Sea salt: sea salt flakes, maldon salt, maldon sea salt, flaky salt, flaky sea salt
 Self raising flour: self-raising flour, self rising flour
 Sesame oil: toasted sesame oil
@@ -208,8 +256,9 @@ Sunflower oil
 Tinned chopped tomatoes: chopped tomatoes, tinned tomatoes, diced tomatoes
 Tinned tuna
 Tomato ketchup: ketchup
+Reduced-sugar ketchup
 Tomato puree: tomato paste, tomato purée
-Passata
+Passata: tomato passata
 Turmeric: ground turmeric
 Vanilla extract: vanilla essence, vanilla
 Vegetable oil: oil, cooking oil

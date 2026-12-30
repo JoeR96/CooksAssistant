@@ -1,9 +1,27 @@
-import { pgTable, uuid, varchar, text, json, timestamp, boolean, pgEnum, integer, date } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, json, timestamp, boolean, pgEnum, integer, date, doublePrecision, index, uniqueIndex } from "drizzle-orm/pg-core";
 
 // Enums
 export const mealTypeEnum = pgEnum('meal_type', ['breakfast', 'lunch', 'dinner', 'snack', 'other']);
 export const courseEnum = pgEnum('course', ['meal', 'main', 'side']);
 export const plannedMealStatusEnum = pgEnum('planned_meal_status', ['planned', 'cooked', 'skipped']);
+
+// === Ingredient catalogue, shared by every context ===
+
+/** One row per thing the user cooks with. Recipes and the shopping list point here. */
+export const ingredients = pgTable('ingredients', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: varchar('user_id', { length: 255 }).notNull(),
+  name: varchar('name', { length: 255 }).notNull(),
+  // `nameKey(name)`, so the same name can't be added twice with another plural or capital.
+  key: varchar('key', { length: 255 }).notNull(),
+  // Other ways recipes write it, including the names of entries merged into this one.
+  otherNames: json('other_names').$type<string[]>().default([]).notNull(),
+  // One of AISLE_ORDER in `lib/shopping/aisles.ts`.
+  aisle: varchar('aisle', { length: 50 }).notNull(),
+  // Kept in the kitchen, so the shopping list asks before adding it.
+  pantry: boolean('pantry').default(false).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [uniqueIndex('ingredients_user_key').on(table.userId, table.key)]);
 
 // === Recipes context ===
 
@@ -28,6 +46,21 @@ export const recipes = pgTable('recipes', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+/** Which catalogue entry each line of `recipes.ingredients` means. Rewritten whenever the lines are saved. */
+export const recipeIngredients = pgTable('recipe_ingredients', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  recipeId: uuid('recipe_id').references(() => recipes.id, { onDelete: 'cascade' }).notNull(),
+  ingredientId: uuid('ingredient_id').references(() => ingredients.id, { onDelete: 'restrict' }).notNull(),
+  // Index of the line. "Salt and pepper" is one line with two rows.
+  line: integer('line').notNull(),
+  // Null when the line doesn't give one.
+  amount: doublePrecision('amount'),
+  // "g", "ml" or a singular word such as "tin". Empty for a plain count.
+  unit: varchar('unit', { length: 20 }).default('').notNull(),
+  // The rest of the line, such as "for the sauce" or "sliced".
+  note: text('note'),
+}, (table) => [index('recipe_ingredients_recipe').on(table.recipeId), index('recipe_ingredients_ingredient').on(table.ingredientId)]);
 
 export const recipeNotes = pgTable('recipe_notes', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -79,6 +112,8 @@ export const shoppingListItems = pgTable('shopping_list_items', {
   id: uuid('id').defaultRandom().primaryKey(),
   shoppingListId: uuid('shopping_list_id').references(() => shoppingLists.id, { onDelete: 'cascade' }).notNull(),
   recipeId: uuid('recipe_id').references(() => recipes.id, { onDelete: 'set null' }),
+  // Null for things that aren't in the catalogue, such as kitchen roll.
+  ingredientId: uuid('ingredient_id').references(() => ingredients.id, { onDelete: 'set null' }),
   name: varchar('name', { length: 255 }).notNull(),
   quantity: varchar('quantity', { length: 100 }),
   checked: boolean('checked').default(false).notNull(),

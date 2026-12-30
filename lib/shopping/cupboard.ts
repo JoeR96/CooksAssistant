@@ -1,5 +1,5 @@
-// Things most kitchens already have, such as spices, oils and sauces in jars. The shopping list asks
-// about them together instead of listing each one. A best guess from the words, like the aisles.
+// Things most kitchens already have, such as spices, oils and sauces in jars. A best guess
+// from the words, used to mark new catalogue entries as pantry items. The user's own marks count after that.
 const CUPBOARD = new RegExp(String.raw`\b(${[
   "salt", "(black|white) pepper", "(?<!in )oil", "cooking spray", "vinegar", "stock( cubes?)?",
   "sugar(?! snap)(?!-)", "honey(?!-)", "syrup", "sweetener", "flour(?! tortilla)", "cornflour", "baking powder", "bicarbonate of soda", "yeast", "xanthan gum", "vanilla extract", "cocoa powder",

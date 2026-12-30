@@ -5,4 +5,7 @@ export async function register() {
   const { migrate } = await import('drizzle-orm/postgres-js/migrator');
   const { db } = await import('@/lib/db');
   await migrate(db, { migrationsFolder: './drizzle' });
+  // The site still works with a recipe unlinked, so a problem here must not stop it from starting.
+  const { ingredientQueries } = await import('@/lib/db/queries');
+  await ingredientQueries.linkOlderData().catch((error) => console.error('Error linking older recipes to the catalogue:', error));
 }

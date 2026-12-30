@@ -7,10 +7,9 @@ import { Close, ExpandMore, RestaurantMenu } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
 import { shoppingListText } from "@/lib/shopping/export";
 import { ShoppingListExport } from "./shopping-list-export";
-import type { ShoppingListItem } from "@/lib/db/types";
 import type { ShoppingItemView } from "@/lib/services/shopping-list-generator";
-import { AISLE_ORDER, aisleFor } from "@/lib/shopping/aisles";
-import { isToBuy, lineKey, readItem, shoppingLines, type ShoppingLine } from "@/lib/shopping/lines";
+import { AISLE_ORDER } from "@/lib/shopping/aisles";
+import { isToBuy, itemKey, lineKey, shoppingLines, type ShoppingLine } from "@/lib/shopping/lines";
 import { MealBuilderDialog } from "./meal-builder-dialog";
 import { useToast } from "./toast";
 
@@ -29,9 +28,9 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
   const lines = shoppingLines(items);
   const toBuy = lines.filter(isToBuy);
   const basket = lines.filter((line) => line.checked);
-  const cupboard = lines.filter((line) => line.cupboard);
+  const pantry = lines.filter((line) => line.pantry);
   const groups = [...AISLE_ORDER, ADDED]
-    .map((aisle) => ({ aisle, lines: toBuy.filter((line) => (line.typedIn ? ADDED : aisleFor(line.name)) === aisle) }))
+    .map((aisle) => ({ aisle, lines: toBuy.filter((line) => (line.aisle ?? ADDED) === aisle) }))
     .filter((group) => group.lines.length > 0);
 
   const change = (ids: string[], updates: Partial<Pick<ShoppingItemView, "checked" | "needed">>) =>
@@ -58,10 +57,9 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
     if (!name.trim() || adding) return;
     setAdding(true);
     try {
-      const item = await sendJson<ShoppingListItem>("/api/shopping-list/items", "POST", { name });
-      const { key, name: added } = readItem(item);
-      if (toBuy.some((line) => line.key === lineKey(key, false))) addToast({ type: "success", title: `Already on the list: ${added}` });
-      setItems((all) => [...all, { ...item, recipes: [] }]);
+      const item = await sendJson<ShoppingItemView>("/api/shopping-list/items", "POST", { name });
+      if (toBuy.some((line) => line.key === lineKey(itemKey(item), false))) addToast({ type: "success", title: `Already on the list: ${item.name}` });
+      setItems((all) => [...all, item]);
       setName("");
     } catch {
       addToast({ type: "error", title: "Couldn't add that. Try again." });
@@ -99,7 +97,7 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
   );
   const heading = { fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.125rem" };
   const total = toBuy.length + basket.length;
-  const needed = cupboard.filter((line) => line.needed).length;
+  const needed = pantry.filter((line) => line.needed).length;
 
   return (
     <Container maxWidth="lg" sx={{ pt: 1, pb: 4 }}>
@@ -138,7 +136,7 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
         }}
       />
 
-      {cupboard.length > 0 && (
+      {pantry.length > 0 && (
         <Card sx={{ mb: 3 }}>
           <ButtonBase
             aria-expanded={checking}
@@ -146,14 +144,14 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
             sx={{ width: "100%", minHeight: 64, px: 2, py: 1.25, gap: 1.5, textAlign: "left" }}
           >
             <Box sx={{ flex: 1 }}>
-              <Typography sx={{ fontWeight: 600 }}>Check your cupboard for {cupboard.length} thing{cupboard.length === 1 ? "" : "s"}</Typography>
+              <Typography sx={{ fontWeight: 600 }}>Check your pantry for {pantry.length} thing{pantry.length === 1 ? "" : "s"}</Typography>
               <Typography variant="body2" color="text.secondary">{needed > 0 ? `${needed} added to the list` : "Tap any you have run out of"}</Typography>
             </Box>
             <ExpandMore sx={{ transform: checking ? "rotate(180deg)" : "none" }} />
           </ButtonBase>
           <Collapse in={checking} unmountOnExit>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, px: 2, pt: 0.5, pb: 2 }}>
-              {cupboard.map((line) => (
+              {pantry.map((line) => (
                 <ButtonBase
                   key={line.key}
                   aria-pressed={line.needed}
@@ -163,6 +161,7 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
                   {line.name}
                 </ButtonBase>
               ))}
+              <Button component={Link} href="/ingredients?show=pantry" sx={{ minHeight: 44 }}>Change pantry items</Button>
             </Box>
           </Collapse>
         </Card>

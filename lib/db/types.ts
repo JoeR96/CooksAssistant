@@ -1,5 +1,12 @@
 import { InferSelectModel, InferInsertModel } from 'drizzle-orm';
-import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems } from './schema';
+import { ingredients, recipeIngredients, recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems } from './schema';
+
+// Ingredient catalogue
+export type Ingredient = InferSelectModel<typeof ingredients>;
+export type NewIngredient = InferInsertModel<typeof ingredients>;
+
+/** One use of a catalogue entry in a Recipe. */
+export type RecipeIngredient = Omit<InferSelectModel<typeof recipeIngredients>, 'id'> & { ingredient: Ingredient };
 
 // Recipes context
 export type Recipe = InferSelectModel<typeof recipes>;
