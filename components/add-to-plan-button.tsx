@@ -2,22 +2,26 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { CalendarMonthOutlined } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
-import { addDays, dayLabel, today, weekdayName } from "@/lib/dates";
-import type { MealType, Recipe } from "@/lib/db/types";
-import { MealTypeToggle, ServingsStepper, servingsHint } from "./meal-slot-fields";
+import { dayLabel } from "@/lib/dates";
+import type { Recipe } from "@/lib/db/types";
+import { mealTypeInfo } from "@/lib/meal-types";
+import { ServingsStepper, servingsHint } from "./meal-slot-fields";
 import { NONE_CHOSEN, SidePicker, useSides, type ChosenSides } from "./side-picker";
+import { SlotCalendar, type Slot } from "./slot-calendar";
 import { useToast } from "./toast";
+
+/** "Thursday 31 dinner" */
+const slotName = ({ day, mealType }: Slot) => `${dayLabel(day)} ${mealTypeInfo(mealType).label.toLowerCase()}`;
 
 export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title" | "mealType" | "course" | "servings"> }) {
   const router = useRouter();
   const { addToast } = useToast();
   const [open, setOpen] = useState(false);
-  const [days, setDays] = useState<string[]>([]);
-  const [day, setDay] = useState("");
-  const [mealType, setMealType] = useState<MealType>(recipe.mealType);
+  const isMobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const [slot, setSlot] = useState<Slot | null>(null);
   const [servings, setServings] = useState(2);
   const [chosen, setChosen] = useState<ChosenSides>(NONE_CHOSEN);
   const sides = useSides(open && recipe.course === "main");
@@ -25,25 +29,23 @@ export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title
   const [error, setError] = useState("");
 
   const start = () => {
-    const from = today();
-    setDays(Array.from({ length: 14 }, (_, i) => addDays(from, i)));
-    setDay(from);
-    setMealType(recipe.mealType);
+    setSlot(null);
     setChosen(NONE_CHOSEN);
     setError("");
     setOpen(true);
   };
 
   const save = async () => {
+    if (!slot) return;
     setSaving(true);
     setError("");
     try {
-      await sendJson("/api/meal-plans/meals", "POST", { recipeId: recipe.id, scheduledDate: day, mealType, servings, sideRecipeIds: chosen.recipes, quickSides: chosen.quick });
+      await sendJson("/api/meal-plans/meals", "POST", { recipeId: recipe.id, scheduledDate: slot.day, mealType: slot.mealType, servings, sideRecipeIds: chosen.recipes, quickSides: chosen.quick });
       setOpen(false);
       addToast({
         type: "success",
-        title: `Added to ${weekdayName(day)}`,
-        action: { label: "View plan", onClick: () => router.push(`/meal-plans?week=${day}`) },
+        title: `Added to ${slotName(slot)}`,
+        action: { label: "View plan", onClick: () => router.push(`/meal-plans?week=${slot.day}`) },
       });
     } catch {
       setError("Couldn't add it to your plan. Try again.");
@@ -62,16 +64,11 @@ export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title
       >
         Add to plan
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs" aria-labelledby="add-to-plan-title">
+      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="md" fullScreen={isMobile} aria-labelledby="add-to-plan-title">
         <DialogTitle id="add-to-plan-title">Add to plan</DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ px: { xs: 2, sm: 3 } }}>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField select fullWidth label="Day" value={day} onChange={(event) => setDay(event.target.value)}>
-              {days.map((option, i) => (
-                <MenuItem key={option} value={option}>{i === 0 ? `Today, ${dayLabel(option)}` : dayLabel(option)}</MenuItem>
-              ))}
-            </TextField>
-            <MealTypeToggle value={mealType} onChange={setMealType} />
+            <SlotCalendar mealType={recipe.mealType} value={slot} onChange={setSlot} />
             <ServingsStepper value={servings} onChange={setServings} hint={servingsHint(recipe.servings)} />
             {recipe.course === "main" && (
               <Stack spacing={1}>
@@ -82,9 +79,9 @@ export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title
             {error && <Typography role="alert" color="error">{error}</Typography>}
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+        <DialogActions sx={{ px: { xs: 2, sm: 3 }, pt: 1.5, pb: "calc(16px + env(safe-area-inset-bottom))", borderTop: 1, borderColor: "divider" }}>
           <Button onClick={() => setOpen(false)} sx={{ minHeight: 44 }}>Cancel</Button>
-          <Button onClick={save} disabled={saving} variant="contained" sx={{ minHeight: 44 }}>Add to plan</Button>
+          <Button onClick={save} disabled={saving || !slot} variant="contained" sx={{ minHeight: 44 }}>{slot ? `Add to ${slotName(slot)}` : "Choose a slot"}</Button>
         </DialogActions>
       </Dialog>
     </>
