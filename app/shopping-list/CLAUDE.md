@@ -7,15 +7,19 @@ The bounded context that holds the user's current shopping list. Owns `shopping_
 A Shopping List is **derived from a Meal Plan**, not built ingredient-by-ingredient. The flow:
 
 1. Any change to a Planned Meal calls `syncShoppingListAfterPlanChange` in `lib/services/shopping-list-generator.ts`. So does editing a Recipe, through `refreshCurrentShoppingList`.
-2. The generator aggregates the ingredient strings of meals still `planned` (cooked and skipped meals need nothing), deduping case-insensitively.
-3. `syncPlannedItems` adds and removes only what differs, so ticks survive. Items the user typed in (`from_plan = false`) are never touched.
+2. The generator aggregates the ingredient strings of meals still `planned` (cooked and skipped meals need nothing), giving each ingredient one item with its amounts added up. `lib/ingredients` decides which ingredient a line means.
+3. `syncPlannedItems` adds and removes only what differs, so ticks survive, unless more is now needed than was bought. Items the user typed in (`from_plan = false`) are never touched.
 4. A change to another week does not take over the list until the current plan has ended. "Shop for this week" (`POST /api/shopping-list/generate`) switches on purpose, which clears old planned items and anything ticked.
 
 A user has one current Shopping List at a time (the most recently updated). The `getCurrent` query returns it; ad-hoc item additions create one on demand if none exists.
 
 ## Built Meals
 
-"Build a meal" adds ingredients without a Recipe or a Meal Plan. The choices and their per-serving amounts are in `lib/shopping/meal-builder.ts`. `addBuiltMeal` adds to the quantity of an unticked line with the same name instead of repeating it. The items have `from_plan = false`, so plan changes leave them alone, and `built_for` names the meals they are for.
+"Build a meal" adds ingredients without a Recipe or a Meal Plan. The choices and their per-serving amounts are in `lib/shopping/meal-builder.ts`. `addBuiltMeal` adds to the quantity of an unticked item for the same ingredient instead of repeating it. The items have `from_plan = false`, so plan changes leave them alone, and `built_for` names the meals they are for.
+
+## One line per ingredient
+
+Planned items, Built Meals and typed items keep their own rows, because each is updated separately. `shoppingLines` in `lib/shopping/lines.ts` joins the rows for one ingredient into one line, with bought and still-to-buy kept apart. Always compare items with `readItem(item).key`, never by name.
 
 ## Pages
 
@@ -36,4 +40,4 @@ A user has one current Shopping List at a time (the most recently updated). The 
 - Ownership lives on `shopping_lists.user_id`. `shopping_list_items` has no `user_id` of its own — every item-mutating query joins through the parent list. **Don't add a `userId` column to items.** That was the previous (broken) design and is what this rewrite fixed.
 - `recipeId` on items is a *trace*, not a constraint. It's set when generation can attribute an ingredient to exactly one recipe, and `onDelete: 'set null'` so deleting a recipe doesn't cascade-destroy the user's grocery list.
 - A list with `mealPlanId = null` is ad-hoc. A list with `mealPlanId` set was generated from that plan; we update that list in place rather than creating a new one.
-- **Quantity scaling is not implemented.** See `lib/services/shopping-list-generator.ts` and the Quantity Scaling Limitation in the glossary. Migrating recipes to structured ingredients (`{ name, quantity, unit }`) unlocks this.
+- **Quantity scaling is not implemented.** See `lib/services/shopping-list-generator.ts` and the Quantity Scaling Limitation in the glossary. Amounts are now read from the text, so what's missing is how many a Recipe serves.

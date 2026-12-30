@@ -52,6 +52,7 @@ Other directories:
 - **`components/`** — Flat structure. UI primitives live in `components/ui/`; feature components are prefixed by context (`recipe-*`).
 - **`lib/db/`** — `schema.ts` (Drizzle tables + enums), `queries.ts` (data access), `types.ts` (inferred types), `index.ts` (db client).
 - **`lib/services/`** — Cross-aggregate services (e.g. shopping-list generation, which reads the Meal Planning context and writes to the Shopping List context).
+- **`lib/ingredients/`** — Works out which ingredient a line of text means, from one catalogue of names. Used by every context, so add new names or spellings there.
 - **`lib/auth/`** — Clerk wrappers: `session.ts` (server), `hooks.ts` + `user-context.tsx` (client), `utils.ts`.
 - **`lib/theme/`** — MUI theme + colour palette.
 - **`middleware.ts`** — Clerk middleware. Public routes: `/`, `/sign-in*`, `/sign-up*`, all `/recipes/*` reads. Protected: `/recipes/new`, `/recipes/*/edit`, all `/meal-plans/*`, `/shopping-list`, and any non-GET API call.
