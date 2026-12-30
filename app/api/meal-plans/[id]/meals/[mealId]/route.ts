@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth/utils';
 import { isDay } from '@/lib/dates';
 import { plannedMealQueries } from '@/lib/db/queries';
 import { mealTypeEnum, plannedMealStatusEnum } from '@/lib/db/schema';
+import { quickSidesSchema } from '@/lib/quick-sides';
 import { syncShoppingListAfterPlanChange } from '@/lib/services/shopping-list-generator';
 
 type Context = { params: Promise<{ id: string; mealId: string }> };
@@ -11,6 +12,7 @@ type Context = { params: Promise<{ id: string; mealId: string }> };
 const updateSchema = z.object({
   status: z.enum(plannedMealStatusEnum.enumValues),
   servings: z.int().min(1).max(50),
+  quickSides: quickSidesSchema,
   notes: z.string().nullable(),
   scheduledDate: z.string().refine(isDay),
   mealType: z.enum(mealTypeEnum.enumValues),

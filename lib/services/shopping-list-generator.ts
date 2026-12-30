@@ -1,16 +1,17 @@
 import { mealPlanQueries, shoppingListQueries } from '@/lib/db/queries';
 import { MealPlanWithMeals, ShoppingListItem } from '@/lib/db/types';
 import { today } from '@/lib/dates';
-import { readIngredients, type IngredientAmount } from '@/lib/ingredients';
+import { readIngredients, type IngredientAmount, type ReadIngredient } from '@/lib/ingredients';
 import { MAX_NAME, readItem } from '@/lib/shopping/lines';
+import { quickSides } from '@/lib/quick-sides';
 import { formatAmounts } from '@/lib/shopping/quantities';
 
 /**
  * Keeps the Shopping List in step with a Meal Plan.
  *
  * Each ingredient is one item however the recipes word it, with their amounts added up (`lib/ingredients`).
- * Amounts are what the recipe says: recipes don't record how many they serve, so a Planned Meal's
- * serving count can't scale them.
+ * Amounts are scaled from what the Recipe serves to the Planned Meal's servings. A Recipe that doesn't
+ * say how many it serves is bought whole.
  */
 
 interface PlannedIngredient {
@@ -22,16 +23,25 @@ interface PlannedIngredient {
 /** Ingredients still to buy: meals already cooked or skipped need nothing. */
 function ingredientsOf(plan: MealPlanWithMeals) {
   const found = new Map<string, PlannedIngredient>();
+  const add = ({ key, name, amount }: ReadIngredient, times: number, meal: { id: string; title: string }) => {
+    if (key === 'water') return;
+    const entry = found.get(key) ?? { name: name.slice(0, MAX_NAME), amounts: [], recipes: new Map<string, string>() };
+    if (amount) entry.amounts.push({ ...amount, amount: amount.amount * times });
+    entry.recipes.set(meal.id, meal.title);
+    found.set(key, entry);
+  };
+
   for (const meal of plan.meals) {
     if (meal.status !== 'planned') continue;
+    const { id, title, servings } = meal.recipe;
+    const times = servings ? meal.servings / servings : 1;
     for (const line of meal.recipe.ingredients) {
       const optional = /\boptional\b/i.test(line);
-      for (const { key, name, amount } of readIngredients(line)) {
-        const entry = found.get(key) ?? { name: name.slice(0, MAX_NAME), amounts: [], recipes: new Map<string, string>() };
-        if (amount) entry.amounts.push(amount);
-        entry.recipes.set(meal.recipe.id, optional ? `${meal.recipe.title} (optional)` : meal.recipe.title);
-        found.set(key, entry);
-      }
+      for (const read of readIngredients(line)) add(read, times, { id, title: optional ? `${title} (optional)` : title });
+    }
+    for (const { name, amount, unit = '' } of quickSides(meal.quickSides).flatMap((side) => side.ingredients)) {
+      const [read] = readIngredients(name);
+      add({ ...read, amount: amount === undefined ? null : { amount, unit } }, meal.servings, { id, title });
     }
   }
   return found;
@@ -74,7 +84,7 @@ export async function refreshCurrentShoppingList(userId: string): Promise<void> 
   if (list?.mealPlanId) await shopForMealPlan(list.mealPlanId, userId);
 }
 
-export interface ShoppingItemView extends Pick<ShoppingListItem, 'id' | 'name' | 'quantity' | 'checked' | 'fromPlan' | 'builtFor'> {
+export interface ShoppingItemView extends Pick<ShoppingListItem, 'id' | 'name' | 'quantity' | 'checked' | 'fromPlan' | 'builtFor' | 'needed'> {
   recipes: string[];
 }
 
@@ -93,13 +103,14 @@ export async function getShoppingView(userId: string): Promise<ShoppingView> {
 
   return {
     planName: plan?.name ?? null,
-    items: list.items.map(({ id, name, quantity, checked, fromPlan, builtFor }) => ({
+    items: list.items.map(({ id, name, quantity, checked, fromPlan, builtFor, needed }) => ({
       id,
       name,
       quantity,
       checked,
       fromPlan,
       builtFor,
+      needed,
       recipes: fromPlan ? [...(ingredients?.get(readItem({ name, quantity, fromPlan }).key)?.recipes.values() ?? [])] : [],
     })),
   };

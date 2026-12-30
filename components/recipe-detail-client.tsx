@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { 
   Card, 
@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import { ArrowBack, Edit, FiberManualRecord, PlayArrow, YouTube } from "@mui/icons-material";
 import { Recipe } from "@/lib/db/types";
+import { readMethod } from "@/lib/cooking";
 import { courseSuffix } from "@/lib/courses";
 import { mealTypeInfo } from "@/lib/meal-types";
 import { AddToPlanButton } from "./add-to-plan-button";
@@ -35,7 +36,7 @@ interface RecipeDetailClientProps {
 export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   
-  const steps = recipe.steps ? recipe.steps.split('\n').filter(step => step.trim()) : [];
+  const steps = readMethod(recipe.steps ?? '');
 
   const meal = mealTypeInfo(recipe.mealType);
   const canEdit = userId && recipe.createdBy === userId;
@@ -82,7 +83,7 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
               )}
             </Stack>
             <Typography sx={{ mt: 2, color: '#e6e4da' }}>
-              {meal.label}{courseSuffix(recipe.course)} · {recipe.ingredients.length} ingredient{recipe.ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
+              {meal.label}{courseSuffix(recipe.course)}{recipe.servings && ` · Serves ${recipe.servings}`} · {recipe.ingredients.length} ingredient{recipe.ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
             </Typography>
             {recipe.description && (
               <Typography sx={{ mt: 1.5, maxWidth: 640 }}>{recipe.description}</Typography>
@@ -159,15 +160,20 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
               {steps.length > 0 ? (
                 <List>
                   {steps.map((step, index) => (
-                    <ListItem key={index} sx={{ py: 2, alignItems: 'flex-start' }}>
+                    <Fragment key={index}>
+                    {step.section && step.section !== steps[index - 1]?.section && (
+                      <Typography component="li" sx={{ pt: 2, fontWeight: 700, fontSize: '1.0625rem' }}>{step.section}</Typography>
+                    )}
+                    <ListItem sx={{ py: 2, alignItems: 'flex-start' }}>
                       <ListItemIcon sx={{ minWidth: 24, mt: 1 }}>
                         <FiberManualRecord sx={{ fontSize: 8, color: 'primary.main' }} />
                       </ListItemIcon>
                       <ListItemText 
-                        primary={step}
+                        primary={step.text}
                         sx={{ '& .MuiListItemText-primary': { lineHeight: 1.6 } }}
                       />
                     </ListItem>
+                    </Fragment>
                   ))}
                 </List>
               ) : (

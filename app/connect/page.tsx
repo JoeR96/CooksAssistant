@@ -4,17 +4,18 @@ import { auth } from "@clerk/nextjs/server";
 import { ConnectClaude } from "@/components/connect-claude";
 import { Header } from "@/components/header";
 import { siteAddress } from "@/lib/connector/site";
+import { whenLabel } from "@/lib/dates";
 import { connectorKeyQueries } from "@/lib/db/queries";
 
 export default async function ConnectPage() {
   const { userId } = await auth();
   if (!userId) redirect("/sign-in");
 
-  const hasKey = (await connectorKeyQueries.createdAt(userId)) !== null;
+  const key = await connectorKeyQueries.get(userId);
   return (
     <>
       <Header title="Connect Claude" subtitle="Send Claude a YouTube link and get the recipe here" />
-      <ConnectClaude address={`${siteAddress(await headers())}/mcp`} hasKey={hasKey} />
+      <ConnectClaude address={`${siteAddress(await headers())}/mcp`} hasKey={key !== null} lastUsed={key?.lastUsedAt ? whenLabel(key.lastUsedAt) : null} />
     </>
   );
 }

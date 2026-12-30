@@ -36,6 +36,20 @@
       "when": 1798642737178,
       "tag": "0004_recipe_course",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798646863573,
+      "tag": "0005_servings_quick_sides_needed",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798647113624,
+      "tag": "0006_sweet_and_connector_last_used",
+      "breakpoints": true
     }
   ]
 }

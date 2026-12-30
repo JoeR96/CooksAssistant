@@ -11,7 +11,15 @@ const show = (day: string, options: Intl.DateTimeFormatOptions) =>
 export const isDay = (value: unknown): value is string =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parse(value).getTime()) && toDay(parse(value)) === value;
 
-export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: HOME_TIME_ZONE }).format(new Date());
+const homeDay = (moment: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: HOME_TIME_ZONE }).format(moment);
+
+export const today = () => homeDay(new Date());
+
+/** "today at 15:21" or "on 28 December" */
+export const whenLabel = (moment: Date) =>
+  homeDay(moment) === today()
+    ? `today at ${moment.toLocaleTimeString("en-GB", { timeZone: HOME_TIME_ZONE, hour: "2-digit", minute: "2-digit" })}`
+    : `on ${show(homeDay(moment), { day: "numeric", month: "long" })}`;
 
 export const addDays = (day: string, count: number) => toDay(new Date(parse(day).getTime() + count * DAY_MS));
 

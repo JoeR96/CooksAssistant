@@ -5,6 +5,7 @@ import { recipeQueries } from "@/lib/db/queries";
 import { courseEnum, mealTypeEnum } from "@/lib/db/schema";
 import type { Recipe } from "@/lib/db/types";
 import { refreshCurrentShoppingList } from "@/lib/services/shopping-list-generator";
+import { MAX_SERVINGS } from "@/lib/servings";
 import { saveUpload } from "@/lib/storage/uploads";
 import { fetchThumbnail, readVideo, videoId, videoUrl } from "./youtube";
 
@@ -19,11 +20,14 @@ const fields = {
   meal_type: z.enum(mealTypeEnum.enumValues),
   course: z.enum(courseEnum.enumValues).describe(
     '"meal" is complete by itself, such as a curry with rice. "main" needs a side, such as a roast chicken. "side" goes with a main, such as garlic bread or rice.'),
+  sweet: z.boolean().describe("True for desserts, ice cream, sweet yoghurt bowls and the like, whatever meal they are for"),
+  servings: z.int().min(1).max(MAX_SERVINGS).describe(
+    "How many people the ingredients feed, which the shopping list uses to scale amounts. For something that makes a number of pieces, such as 15 tacos, work out how many people that is. Leave out if it isn't given and can't be worked out."),
   ingredients: z.array(z.string().trim().min(1).max(300)).min(1).max(100).describe(
     'One ingredient per line: amount, unit, name, then preparation after a comma, such as "200g orzo", "2 garlic cloves, crushed" or "1 tin chopped tomatoes". ' +
     'Metric amounts and British shop names (coriander, spring onions, double cream). Put notes in brackets, such as "1 egg (optional)". Leave the amount out if it isn\'t given.'),
   steps: z.array(z.string().trim().min(1).max(2000)).min(1).max(60).describe("One action per step, in order and in your own words, with times and temperatures. No step numbers."),
-  description: z.string().trim().max(1000).describe("One or two sentences in your own words, starting with how many it serves if known"),
+  description: z.string().trim().max(1000).describe("One or two sentences in your own words, not how many it serves"),
   tags: z.array(z.string().trim().min(1).max(40)).max(8).describe('Lower case, such as "chicken", "high-protein" or "quick"'),
 };
 
@@ -40,6 +44,8 @@ export function createConnector(userId: string, site: string): McpServer {
     title: recipe.title,
     meal_type: recipe.mealType,
     course: recipe.course,
+    sweet: recipe.sweet,
+    servings: recipe.servings,
     description: recipe.description,
     ingredients: recipe.ingredients,
     steps: parseSteps(recipe.steps),
@@ -74,7 +80,7 @@ export function createConnector(userId: string, site: string): McpServer {
   server.registerTool("add_recipe", {
     title: "Add a recipe",
     description: "Saves a new recipe. With youtube_link it also keeps the video's picture and a link to it, and won't save the same video twice.",
-    inputSchema: { ...fields, course: fields.course.default("meal"), description: fields.description.optional(), tags: fields.tags.optional(), youtube_link: z.string().max(500).optional() },
+    inputSchema: { ...fields, course: fields.course.default("meal"), sweet: fields.sweet.default(false), servings: fields.servings.optional(), description: fields.description.optional(), tags: fields.tags.optional(), youtube_link: z.string().max(500).optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   }, async (input) => {
     const id = input.youtube_link ? videoId(input.youtube_link) : null;
@@ -119,6 +125,8 @@ const toColumns = (input: Fields) => ({
   title: input.title,
   mealType: input.meal_type,
   course: input.course,
+  sweet: input.sweet,
+  servings: input.servings,
   description: input.description,
   tags: input.tags,
   ingredients: input.ingredients && parseIngredients(input.ingredients.join("\n")),

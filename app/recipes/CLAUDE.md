@@ -4,14 +4,14 @@ The template library. CRUD over the `recipes` table plus per-recipe notes. Recip
 
 ## Pages
 
-- `app/recipes/page.tsx` — list, filterable by Meal Type (and search)
+- `app/recipes/page.tsx` — list, filtered, searched and sorted in the browser (`lib/recipe-groups.ts` holds the filters)
 - `app/recipes/[id]/page.tsx` — detail view with Recipe Notes
 - `app/recipes/[id]/cook/page.tsx` — cooking view, one step at a time. `lib/cooking.ts` finds each step's timer and ingredients from the text. The last step marks this week's nearest planned meal as cooked.
 - `app/recipes/new/page.tsx` — opens the add form (auth required). Adding and editing both use `components/recipe-form-modal.tsx`, which splits pasted text into lines.
 
 ## Data
 
-- **`recipes`** — `title`, `description`, `mealType` (enum), `course` (enum: meal, main or side), `ingredients` (json string array), `steps` (text), `tags` (json string array), `imageUrl`, `sourceUrl` (the video it was imported from), `createdBy`, timestamps.
+- **`recipes`** — `title`, `description`, `mealType` (enum), `course` (enum: meal, main or side), `sweet` (boolean), `servings` (how many it feeds, null if unknown), `ingredients` (json string array), `steps` (text), `tags` (json string array), `imageUrl`, `sourceUrl` (the video it was imported from), `createdBy`, timestamps.
 - **`recipe_notes`** — `text`, `imageUrl`, FK `recipeId`, `userId`, timestamps.
 - See `lib/db/schema.ts` for column definitions.
 
@@ -26,7 +26,7 @@ The template library. CRUD over the `recipes` table plus per-recipe notes. Recip
 
 ## Conventions
 
-- `ingredients` is a free-form string array (`["1 cup quinoa", "2 tomatoes, diced"]`). `recipeQueries.create` and `update` correct misspelt ingredients on save. `readIngredients` in `lib/ingredients` reads the ingredient and amount from a line. Quantity scaling is not done yet. See the Quantity Scaling Limitation in the glossary.
+- `ingredients` is a free-form string array (`["1 cup quinoa", "2 tomatoes, diced"]`). `recipeQueries.create` and `update` correct misspelt ingredients on save. `readIngredients` in `lib/ingredients` reads the ingredient and amount from a line. The shopping list scales amounts by `servings`.
 - `mealType` is required and shared with the Meal Planning context's `planned_meals.meal_type`.
 - A recipe's `createdBy` is the Clerk user id. `recipeQueries.update` and `delete` always check ownership.
 - Public reads expose all recipes via `getAllPublic` and `find` without a `userId`. Don't add filtering by user-private state to those — they're meant to surface the community's recipes.

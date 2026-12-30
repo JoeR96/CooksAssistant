@@ -14,5 +14,5 @@ export async function createConnectorKey(userId: string): Promise<string> {
 /** The user a request's `Authorization: Bearer` key belongs to. */
 export async function userIdFromKey(request: Request): Promise<string | null> {
   const key = /^Bearer\s+(cooks_[\w-]+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-  return key ? connectorKeyQueries.findUserId(hash(key)) : null;
+  return key ? connectorKeyQueries.use(hash(key)) : null;
 }

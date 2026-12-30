@@ -15,14 +15,14 @@ Mutations to `planned_meals` always verify ownership by joining through `meal_pl
 
 ## API
 
-- `POST /api/meal-plans/meals` — plan a Recipe for a day (`{ recipeId, scheduledDate, mealType, servings?, sideRecipeIds? }`), creating that week's Meal Plan if needed. This is what the screens use.
+- `POST /api/meal-plans/meals` — plan a Recipe for a day (`{ recipeId, scheduledDate, mealType, servings?, quickSides?, sideRecipeIds? }`), creating that week's Meal Plan if needed. This is what the screens use.
 - `GET /api/meal-plans` — list user's plans
 - `POST /api/meal-plans` — create a plan (`{ name, startDate, endDate }`)
 - `GET /api/meal-plans/[id]` — plan with planned meals (joined to recipe summaries)
 - `PATCH /api/meal-plans/[id]` — update plan name/dates
 - `DELETE /api/meal-plans/[id]` — cascade-deletes planned meals
 - `POST /api/meal-plans/[id]/meals` — add a planned meal
-- `PATCH /api/meal-plans/[id]/meals/[mealId]` — update status / servings / notes / scheduledDate / mealType
+- `PATCH /api/meal-plans/[id]/meals/[mealId]` — update status / servings / quickSides / notes / scheduledDate / mealType
 - `DELETE /api/meal-plans/[id]/meals/[mealId]`
 
 ## Conventions
@@ -31,6 +31,7 @@ Mutations to `planned_meals` always verify ownership by joining through `meal_pl
 - After any change to a Planned Meal, the route calls `syncShoppingListAfterPlanChange`.
 - Dates are plain `YYYY-MM-DD` days. Use `lib/dates.ts`, never `new Date(day)` in local time. "Today" is London time.
 - `recipeId` on `planned_meals` uses `onDelete: 'restrict'` — a Recipe referenced by any Planned Meal cannot be deleted. Surface the constraint to the user; don't silently swallow it.
-- The `servings` field is captured today but not used for quantity scaling — see the Quantity Scaling Limitation in the glossary.
+- `servings` scales the shopping list's amounts. See Servings in the glossary.
+- `quickSides` holds ids from `lib/quick-sides.ts` for sides without a Recipe, such as chips.
 - Ownership lives on `meal_plans.user_id`. `planned_meals` has no `user_id` of its own — never query it without joining through the parent plan.
 - The `MealPlanWithMeals` type returns Recipe summaries (`id`, `title`, `imageUrl`, `ingredients`) — that's enough for the planning UI and the shopping-list generator. Don't expand it without a clear need.

@@ -24,7 +24,8 @@ Planned items, Built Meals and typed items keep their own rows, because each is 
 ## Pages
 
 - `app/shopping-list/page.tsx` — current list grouped by aisle. Aisles are guessed from the words in `lib/shopping/aisles.ts`, not stored.
-- "Share list" and "Copy list" send what is still to buy as plain text, one item per line and in aisle order (`lib/shopping/export.ts`), so Notes on iPhone can turn it into a checklist.
+- Cupboard items (`lib/shopping/cupboard.ts`) that come only from the plan sit in one "Check your cupboard" panel until marked `needed`. Ticked lines move to "In the basket". `isToBuy` decides what is left.
+- The share button sends what is still to buy as plain text, one item per line and in aisle order (`lib/shopping/export.ts`), so Notes on iPhone can turn it into a checklist.
 
 ## API
 
@@ -32,7 +33,7 @@ Planned items, Built Meals and typed items keep their own rows, because each is 
 - `POST /api/shopping-list/generate` — `{ mealPlanId }`. Points the current list at this Meal Plan.
 - `POST /api/shopping-list/items` — add an ad-hoc item (`{ name, quantity? }`)
 - `POST /api/shopping-list/meals` — add a Built Meal (`{ meal, items: [{ name, quantity }] }`), returns the list's items
-- `PATCH /api/shopping-list/items/[itemId]` — toggle `checked`, edit `name` / `quantity`
+- `PATCH /api/shopping-list/items/[itemId]` — toggle `checked` or `needed`, edit `name` / `quantity`
 - `DELETE /api/shopping-list/items/[itemId]`
 
 ## Conventions
@@ -40,4 +41,4 @@ Planned items, Built Meals and typed items keep their own rows, because each is 
 - Ownership lives on `shopping_lists.user_id`. `shopping_list_items` has no `user_id` of its own — every item-mutating query joins through the parent list. **Don't add a `userId` column to items.** That was the previous (broken) design and is what this rewrite fixed.
 - `recipeId` on items is a *trace*, not a constraint. It's set when generation can attribute an ingredient to exactly one recipe, and `onDelete: 'set null'` so deleting a recipe doesn't cascade-destroy the user's grocery list.
 - A list with `mealPlanId = null` is ad-hoc. A list with `mealPlanId` set was generated from that plan; we update that list in place rather than creating a new one.
-- **Quantity scaling is not implemented.** See `lib/services/shopping-list-generator.ts` and the Quantity Scaling Limitation in the glossary. Amounts are now read from the text, so what's missing is how many a Recipe serves.
+- Amounts are scaled by servings in `lib/services/shopping-list-generator.ts`: the Planned Meal's servings over the Recipe's. A Recipe without servings is bought whole. Water is left out.
