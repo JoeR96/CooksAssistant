@@ -7,6 +7,7 @@ const isProtectedRoute = createRouteMatcher([
   '/recipes/:id/edit',
   '/meal-plans(.*)',
   '/shopping-list(.*)',
+  '/ingredients(.*)',
   '/seed',
   '/connect',
 ]);

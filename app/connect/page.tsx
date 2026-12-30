@@ -14,7 +14,7 @@ export default async function ConnectPage() {
   const key = await connectorKeyQueries.get(userId);
   return (
     <>
-      <Header title="Connect Claude" subtitle="Send Claude a YouTube link and get the recipe here" />
+      <Header title="Connect BigClaude" subtitle="Send BigClaude a YouTube link and get the recipe here" />
       <ConnectClaude address={`${siteAddress(await headers())}/mcp`} hasKey={key !== null} lastUsed={key?.lastUsedAt ? whenLabel(key.lastUsedAt) : null} />
     </>
   );

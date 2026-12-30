@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Box, Typography } from "@mui/material";
-import { CalendarMonthOutlined, MenuBookOutlined, ShoppingBagOutlined } from "@mui/icons-material";
+import { CalendarMonthOutlined, KitchenOutlined, MenuBookOutlined, ShoppingBagOutlined } from "@mui/icons-material";
 import { useUserSession } from "@/lib/auth/hooks";
 
 const TABS = [
   { href: "/", label: "Recipes", icon: MenuBookOutlined, match: /^\/($|recipes)/ },
   { href: "/meal-plans", label: "Plan", icon: CalendarMonthOutlined, match: /^\/meal-plans/ },
   { href: "/shopping-list", label: "Shopping", icon: ShoppingBagOutlined, match: /^\/shopping-list/ },
+  { href: "/ingredients", label: "Ingredients", icon: KitchenOutlined, match: /^\/ingredients/ },
 ];
 
 /** Links for the header on wider screens. Planning and shopping need an account, so guests see none. */
@@ -64,7 +65,7 @@ export function MobileNav() {
         aria-label="Main"
         sx={{
           display: { xs: "grid", md: "none" },
-          gridTemplateColumns: "repeat(3, 1fr)",
+          gridTemplateColumns: "repeat(4, 1fr)",
           position: "fixed",
           inset: "auto 0 0 0",
           zIndex: "appBar",

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { RecipeDetailClient } from "@/components/recipe-detail-client";
+import { recipeIngredientLines } from "@/lib/recipe-ingredients";
 import { getUserId } from "@/lib/auth/utils";
-import { recipeQueries } from "@/lib/db/queries";
+import { ingredientQueries, recipeQueries } from "@/lib/db/queries";
 
 interface RecipePageProps {
   params: Promise<{ id: string }>;
@@ -26,5 +27,6 @@ export default async function RecipePage({ params }: RecipePageProps) {
     notFound();
   }
 
-  return <RecipeDetailClient recipe={recipe} userId={userId} />;
+  const ingredients = recipeIngredientLines(recipe.ingredients, await ingredientQueries.forRecipes([recipe.id]));
+  return <RecipeDetailClient recipe={recipe} ingredients={ingredients} userId={userId} />;
 }

@@ -1,48 +1,49 @@
-import { mealPlanQueries, shoppingListQueries } from '@/lib/db/queries';
-import { MealPlanWithMeals, ShoppingListItem } from '@/lib/db/types';
+import { ingredientQueries, mealPlanQueries, shoppingListQueries } from '@/lib/db/queries';
+import { Ingredient, MealPlanWithMeals, ShoppingListItem } from '@/lib/db/types';
 import { today } from '@/lib/dates';
-import { readIngredients, type IngredientAmount, type ReadIngredient } from '@/lib/ingredients';
-import { MAX_NAME, readItem } from '@/lib/shopping/lines';
+import type { IngredientAmount } from '@/lib/ingredients';
 import { quickSides } from '@/lib/quick-sides';
 import { formatAmounts } from '@/lib/shopping/quantities';
 
 /**
  * Keeps the Shopping List in step with a Meal Plan.
  *
- * Each ingredient is one item however the recipes word it, with their amounts added up (`lib/ingredients`).
+ * Each ingredient is one item however the recipes word it, with their amounts added up (the catalogue in `ingredients`).
  * Amounts are scaled from what the Recipe serves to the Planned Meal's servings. A Recipe that doesn't
  * say how many it serves is bought whole.
  */
 
 interface PlannedIngredient {
-  name: string;
+  entry: Ingredient;
   amounts: IngredientAmount[];
   recipes: Map<string, string>;
 }
 
-/** Ingredients still to buy: meals already cooked or skipped need nothing. */
-function ingredientsOf(plan: MealPlanWithMeals) {
+/** Ingredients still to buy, by catalogue entry: meals already cooked or skipped need nothing. */
+async function ingredientsOf(plan: MealPlanWithMeals) {
   const found = new Map<string, PlannedIngredient>();
-  const add = ({ key, name, amount }: ReadIngredient, times: number, meal: { id: string; title: string }) => {
-    if (key === 'water') return;
-    const entry = found.get(key) ?? { name: name.slice(0, MAX_NAME), amounts: [], recipes: new Map<string, string>() };
-    if (amount) entry.amounts.push({ ...amount, amount: amount.amount * times });
-    entry.recipes.set(meal.id, meal.title);
-    found.set(key, entry);
+  const add = (entry: Ingredient, amount: IngredientAmount | null, times: number, meal: { id: string; title: string }) => {
+    if (entry.key === 'water') return;
+    const planned = found.get(entry.id) ?? { entry, amounts: [], recipes: new Map<string, string>() };
+    if (amount) planned.amounts.push({ ...amount, amount: amount.amount * times });
+    planned.recipes.set(meal.id, meal.title);
+    found.set(entry.id, planned);
   };
 
-  for (const meal of plan.meals) {
-    if (meal.status !== 'planned') continue;
+  const meals = plan.meals.filter((meal) => meal.status === 'planned');
+  const links = await ingredientQueries.forRecipes([...new Set(meals.map((meal) => meal.recipe.id))]);
+  for (const meal of meals) {
     const { id, title, servings } = meal.recipe;
     const times = servings ? meal.servings / servings : 1;
-    for (const line of meal.recipe.ingredients) {
-      const optional = /\boptional\b/i.test(line);
-      for (const read of readIngredients(line)) add(read, times, { id, title: optional ? `${title} (optional)` : title });
+    for (const link of links.filter(({ recipeId }) => recipeId === id)) {
+      const optional = /\boptional\b/i.test(meal.recipe.ingredients[link.line] ?? '');
+      // Someone else's recipe points at their catalogue, so find the same thing in this user's.
+      const entry = link.ingredient.userId === plan.userId ? link.ingredient : await ingredientQueries.findOrCreate(plan.userId, link.ingredient.name);
+      add(entry, link.amount === null ? null : { amount: link.amount, unit: link.unit }, times, { id, title: optional ? `${title} (optional)` : title });
     }
-    for (const { name, amount, unit = '' } of quickSides(meal.quickSides).flatMap((side) => side.ingredients)) {
-      const [read] = readIngredients(name);
-      add({ ...read, amount: amount === undefined ? null : { amount, unit } }, meal.servings, { id, title });
-    }
+    const extras = quickSides(meal.quickSides).flatMap((side) => side.ingredients);
+    const entries = await ingredientQueries.findOrCreateAll(plan.userId, extras.map(({ name }) => name));
+    extras.forEach(({ amount, unit = '' }, index) => add(entries[index], amount === undefined ? null : { amount, unit }, meal.servings, { id, title }));
   }
   return found;
 }
@@ -55,8 +56,9 @@ export async function shopForMealPlan(mealPlanId: string, userId: string): Promi
   await shoppingListQueries.syncPlannedItems(userId, plan, async () => {
     const latest = await mealPlanQueries.getById(mealPlanId, userId);
     return latest
-      ? [...ingredientsOf(latest).values()].map(({ name, amounts, recipes }) => ({
-          name,
+      ? [...(await ingredientsOf(latest)).values()].map(({ entry, amounts, recipes }) => ({
+          ingredientId: entry.id,
+          name: entry.name,
           quantity: formatAmounts(amounts),
           recipeId: recipes.size === 1 ? [...recipes.keys()][0] : null,
         }))
@@ -84,8 +86,11 @@ export async function refreshCurrentShoppingList(userId: string): Promise<void> 
   if (list?.mealPlanId) await shopForMealPlan(list.mealPlanId, userId);
 }
 
-export interface ShoppingItemView extends Pick<ShoppingListItem, 'id' | 'name' | 'quantity' | 'checked' | 'fromPlan' | 'builtFor' | 'needed'> {
+export interface ShoppingItemView extends Pick<ShoppingListItem, 'id' | 'ingredientId' | 'name' | 'quantity' | 'checked' | 'fromPlan' | 'builtFor' | 'needed'> {
   recipes: string[];
+  /** From the catalogue. Null and false for things that aren't in it. */
+  aisle: string | null;
+  pantry: boolean;
 }
 
 export interface ShoppingView {
@@ -98,20 +103,44 @@ export async function getShoppingView(userId: string): Promise<ShoppingView> {
   const list = await shoppingListQueries.getCurrent(userId);
   if (!list) return { planName: null, items: [] };
 
-  const plan = list.mealPlanId ? await mealPlanQueries.getById(list.mealPlanId, userId) : null;
-  const ingredients = plan ? ingredientsOf(plan) : null;
+  const [plan, catalogue] = await Promise.all([
+    list.mealPlanId ? mealPlanQueries.getById(list.mealPlanId, userId) : null,
+    ingredientQueries.list(userId),
+  ]);
+  const planned = plan ? await ingredientsOf(plan) : null;
+  const entries = new Map(catalogue.map((entry) => [entry.id, entry]));
 
   return {
     planName: plan?.name ?? null,
-    items: list.items.map(({ id, name, quantity, checked, fromPlan, builtFor, needed }) => ({
+    items: list.items.map(({ id, ingredientId, name, quantity, checked, fromPlan, builtFor, needed }) => ({
       id,
+      ingredientId,
       name,
       quantity,
       checked,
       fromPlan,
       builtFor,
       needed,
-      recipes: fromPlan ? [...(ingredients?.get(readItem({ name, quantity, fromPlan }).key)?.recipes.values() ?? [])] : [],
+      recipes: fromPlan && ingredientId ? [...(planned?.get(ingredientId)?.recipes.values() ?? [])] : [],
+      aisle: (ingredientId && entries.get(ingredientId)?.aisle) || null,
+      pantry: (ingredientId && entries.get(ingredientId)?.pantry) || false,
     })),
   };
+}
+
+/** Adds what the user typed, or an entry picked from the catalogue, creating the list if there is none. */
+export async function addToShoppingList(userId: string, wanted: { text: string } | { ingredientId: string }): Promise<ShoppingItemView | null> {
+  const found = 'text' in wanted
+    ? await ingredientQueries.match(userId, wanted.text)
+    : await ingredientQueries.getById(wanted.ingredientId, userId).then((entry) => entry && { entry, amount: null });
+  if (!found && !('text' in wanted)) return null;
+
+  const list = await shoppingListQueries.getCurrent(userId)
+    ?? await shoppingListQueries.create({ userId, name: 'Shopping List', mealPlanId: null });
+  const item = await shoppingListQueries.addItem(list.id, userId, {
+    ingredientId: found?.entry.id ?? null,
+    name: found?.entry.name ?? ('text' in wanted ? wanted.text : ''),
+    quantity: found?.amount ? formatAmounts([found.amount]) : null,
+  });
+  return item && { ...item, recipes: [], aisle: found?.entry.aisle ?? null, pantry: found?.entry.pantry ?? false };
 }

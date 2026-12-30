@@ -1,10 +1,14 @@
-import { eq, and, or, desc, ilike, asc, sql, inArray, gte, lte } from 'drizzle-orm';
-import { correctSpelling } from '@/lib/ingredients';
-import { readItem } from '@/lib/shopping/lines';
-import { addQuantities, needsMore } from '@/lib/shopping/quantities';
+import { eq, and, or, desc, ilike, asc, sql, inArray, gte, lte, isNull } from 'drizzle-orm';
+import { correctSpelling, nameKey } from '@/lib/ingredients';
+import { catalogueMatcher, noteFor, type Match } from '@/lib/ingredients/match';
+import { aisleFor } from '@/lib/shopping/aisles';
+import { isCupboard } from '@/lib/shopping/cupboard';
+import { itemKey } from '@/lib/shopping/lines';
+import { addQuantities, formatAmounts, needsMore } from '@/lib/shopping/quantities';
 import { db } from './index';
-import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems, connectorKeys } from './schema';
+import { ingredients, recipeIngredients, recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems, connectorKeys } from './schema';
 import {
+  Ingredient, RecipeIngredient,
   Recipe, NewRecipe,
   RecipeNote, NewRecipeNote,
   MealType, Course,
@@ -13,6 +17,178 @@ import {
   ShoppingList, NewShoppingList, ShoppingListWithItems,
   ShoppingListItem, NewShoppingListItem,
 } from './types';
+
+// === Ingredient catalogue ===
+
+type Connection = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+const entriesOf = (on: Connection, userId: string) => on.select().from(ingredients).where(eq(ingredients.userId, userId));
+
+/** Adds the names the catalogue lacks and returns an entry for every match. The aisle and pantry mark start as a guess, which the user can change. */
+async function entriesFor(on: Connection, userId: string, matches: Match[]): Promise<Ingredient[]> {
+  const wanted = new Map(matches.filter((match) => !match.entry).map(({ name }) => [nameKey(name).slice(0, 255), name.slice(0, 255)]));
+  if (wanted.size > 0) {
+    await on.insert(ingredients)
+      .values([...wanted].map(([key, name]) => ({ userId, key, name, aisle: aisleFor(name), pantry: isCupboard(name) })))
+      .onConflictDoNothing();
+  }
+  const byKey = wanted.size > 0
+    ? new Map((await on.select().from(ingredients).where(and(eq(ingredients.userId, userId), inArray(ingredients.key, [...wanted.keys()])))).map((entry) => [entry.key, entry]))
+    : new Map<string, Ingredient>();
+  return matches.map((match) => match.entry ?? byKey.get(nameKey(match.name).slice(0, 255))!);
+}
+
+/**
+ * Links each line of a recipe to the catalogue. `chosen` names the entry for a line when the writer said which it is.
+ * A line that hasn't changed keeps its links, so an earlier choice survives an edit elsewhere in the recipe.
+ */
+async function linkRecipe(on: Connection, recipe: Pick<Recipe, 'id' | 'createdBy' | 'ingredients'>, before: string[] = [], chosen: (string | undefined)[] = []): Promise<void> {
+  const old = await on.select().from(recipeIngredients).where(eq(recipeIngredients.recipeId, recipe.id));
+  await on.delete(recipeIngredients).where(eq(recipeIngredients.recipeId, recipe.id));
+
+  const matcher = catalogueMatcher(await entriesOf(on, recipe.createdBy));
+  const kept: (typeof recipeIngredients.$inferInsert)[] = [];
+  const found: { line: number; text: string; match: Match; isOnlyOne: boolean }[] = [];
+  recipe.ingredients.forEach((text, line) => {
+    const name = chosen[line];
+    const same = name ? [] : old.filter((link) => before[link.line] === text && link.line === before.indexOf(text));
+    if (same.length > 0) {
+      kept.push(...same.map(({ ingredientId, amount, unit, note }) => ({ recipeId: recipe.id, ingredientId, line, amount, unit, note })));
+      return;
+    }
+    const read = matcher.byLine(text);
+    const matches = name ? [{ ...matcher.byName(name), amount: read[0]?.amount ?? null }] : read;
+    found.push(...matches.map((match) => ({ line, text, match, isOnlyOne: matches.length === 1 })));
+  });
+
+  const entries = await entriesFor(on, recipe.createdBy, found.map(({ match }) => match));
+  const links = [
+    ...kept,
+    ...found.map(({ line, text, match, isOnlyOne }, index) => ({
+      recipeId: recipe.id,
+      ingredientId: entries[index].id,
+      line,
+      amount: match.amount?.amount ?? null,
+      unit: match.amount?.unit ?? '',
+      note: noteFor(text, entries[index].name, isOnlyOne),
+    })),
+  ];
+  if (links.length > 0) await on.insert(recipeIngredients).values(links);
+}
+
+export interface CatalogueEntry extends Ingredient {
+  recipes: { id: string; title: string }[];
+}
+
+export const ingredientQueries = {
+  /** The user's catalogue by name, with the recipes that use each entry. */
+  async list(userId: string): Promise<CatalogueEntry[]> {
+    const [entries, uses] = await Promise.all([
+      entriesOf(db, userId).orderBy(asc(ingredients.name)),
+      db.selectDistinct({ ingredientId: recipeIngredients.ingredientId, id: recipes.id, title: recipes.title })
+        .from(recipeIngredients)
+        .innerJoin(recipes, eq(recipeIngredients.recipeId, recipes.id))
+        .where(eq(recipes.createdBy, userId))
+        .orderBy(asc(recipes.title)),
+    ]);
+    return entries.map((entry) => ({ ...entry, recipes: uses.filter((use) => use.ingredientId === entry.id).map(({ id, title }) => ({ id, title })) }));
+  },
+
+  async getById(id: string, userId: string): Promise<Ingredient | null> {
+    const result = await db.select().from(ingredients).where(and(eq(ingredients.id, id), eq(ingredients.userId, userId))).limit(1);
+    return result[0] ?? null;
+  },
+
+  /** The entry for a name, added if the catalogue has nothing that fits. */
+  async findOrCreate(userId: string, name: string): Promise<Ingredient> {
+    const match = catalogueMatcher(await entriesOf(db, userId)).byName(name);
+    return (await entriesFor(db, userId, [match]))[0];
+  },
+
+  /** Entries for many names at once, in the same order. */
+  async findOrCreateAll(userId: string, names: string[]): Promise<Ingredient[]> {
+    if (names.length === 0) return [];
+    const matcher = catalogueMatcher(await entriesOf(db, userId));
+    return entriesFor(db, userId, names.map(matcher.byName));
+  },
+
+  /** What some typed text means, or null for things that aren't food the app or the catalogue knows, such as kitchen roll. */
+  async match(userId: string, text: string): Promise<{ entry: Ingredient; amount: Match['amount'] } | null> {
+    const matches = catalogueMatcher(await entriesOf(db, userId)).byLine(text);
+    if (matches.length !== 1 || !(matches[0].entry || matches[0].known)) return null;
+    return { entry: (await entriesFor(db, userId, matches))[0], amount: matches[0].amount };
+  },
+
+  /** The catalogue entries each recipe uses, line by line. */
+  async forRecipes(recipeIds: string[]): Promise<RecipeIngredient[]> {
+    if (recipeIds.length === 0) return [];
+    const rows = await db.select({ link: recipeIngredients, ingredient: ingredients })
+      .from(recipeIngredients)
+      .innerJoin(ingredients, eq(recipeIngredients.ingredientId, ingredients.id))
+      .where(inArray(recipeIngredients.recipeId, recipeIds))
+      .orderBy(asc(recipeIngredients.line), asc(ingredients.name));
+    return rows.map(({ link: { recipeId, ingredientId, line, amount, unit, note }, ingredient }) => ({ recipeId, ingredientId, line, amount, unit, note, ingredient }));
+  },
+
+  /**
+   * Changes an entry. A new name that another entry already has merges this one into it: its recipes and
+   * shopping items move over, and its names are remembered, so the duplicate doesn't come back.
+   */
+  async update(id: string, userId: string, updates: Partial<Pick<Ingredient, 'name' | 'aisle' | 'pantry' | 'otherNames'>>): Promise<Ingredient | null> {
+    return db.transaction(async (tx) => {
+      const all = await entriesOf(tx, userId).for('update');
+      const entry = all.find((one) => one.id === id);
+      if (!entry) return null;
+
+      const name = updates.name ?? entry.name;
+      const key = nameKey(name).slice(0, 255);
+      const target = all.find((one) => one.id !== id && one.key === key);
+      const into = target ?? entry;
+      const names = [...into.otherNames, ...(updates.otherNames ?? []), ...(target ? entry.otherNames : []), ...(key === entry.key ? [] : [entry.name])];
+      const otherNames = [...new Map(names.map((other) => [nameKey(other), other])).entries()].filter(([other]) => other !== key).map(([, other]) => other);
+
+      if (target) {
+        // The recipe goes on saying "light mayonnaise" beside the name it now shares.
+        await tx.update(recipeIngredients)
+          .set({ ingredientId: target.id, note: sql`concat_ws(', ', ${entry.name}::text, ${recipeIngredients.note})` })
+          .where(eq(recipeIngredients.ingredientId, id));
+        await tx.update(shoppingListItems).set({ ingredientId: target.id, name: target.name }).where(eq(shoppingListItems.ingredientId, id));
+        await tx.delete(ingredients).where(eq(ingredients.id, id));
+      } else if (name !== entry.name) {
+        await tx.update(shoppingListItems).set({ name }).where(eq(shoppingListItems.ingredientId, id));
+      }
+      const result = await tx.update(ingredients)
+        .set({ ...(target ? {} : { name, key }), aisle: updates.aisle, pantry: updates.pantry, otherNames })
+        .where(eq(ingredients.id, into.id))
+        .returning();
+      return result[0];
+    });
+  },
+
+  /** Throws a foreign key error while a recipe still uses it. */
+  async delete(id: string, userId: string): Promise<boolean> {
+    const result = await db.delete(ingredients).where(and(eq(ingredients.id, id), eq(ingredients.userId, userId))).returning();
+    return result.length > 0;
+  },
+
+  /** Links recipes and shopping items saved before the catalogue existed. Does nothing once they are all linked. */
+  async linkOlderData(): Promise<void> {
+    const unlinked = await db.select({ recipe: recipes }).from(recipes)
+      .leftJoin(recipeIngredients, eq(recipeIngredients.recipeId, recipes.id))
+      .where(isNull(recipeIngredients.id));
+    for (const { recipe } of unlinked) await db.transaction((tx) => linkRecipe(tx, recipe));
+
+    const items = await db.select({ item: shoppingListItems, userId: shoppingLists.userId }).from(shoppingListItems)
+      .innerJoin(shoppingLists, eq(shoppingListItems.shoppingListId, shoppingLists.id))
+      .where(isNull(shoppingListItems.ingredientId));
+    for (const { item, userId } of items) {
+      const found = await this.match(userId, item.name);
+      if (!found) continue;
+      const quantity = item.quantity ?? (found.amount && formatAmounts([found.amount]));
+      await db.update(shoppingListItems).set({ ingredientId: found.entry.id, name: found.entry.name, quantity }).where(eq(shoppingListItems.id, item.id));
+    }
+  },
+};
 
 // === Recipes ===
 
@@ -63,17 +239,24 @@ export const recipeQueries = {
     return result[0] || null;
   },
 
-  async create(recipe: NewRecipe): Promise<Recipe> {
-    const result = await db.insert(recipes).values(withTidyIngredients(recipe)).returning();
-    return result[0];
+  /** `chosen` can name the catalogue entry for each ingredient line. Lines without one are matched from their text. */
+  async create(recipe: NewRecipe, chosen?: (string | undefined)[]): Promise<Recipe> {
+    return db.transaction(async (tx) => {
+      const result = await tx.insert(recipes).values(withTidyIngredients(recipe)).returning();
+      await linkRecipe(tx, result[0], [], chosen);
+      return result[0];
+    });
   },
 
-  async update(id: string, userId: string, updates: Partial<NewRecipe>): Promise<Recipe | null> {
-    const result = await db.update(recipes)
-      .set({ ...withTidyIngredients(updates), updatedAt: new Date() })
-      .where(and(eq(recipes.id, id), eq(recipes.createdBy, userId)))
-      .returning();
-    return result[0] || null;
+  async update(id: string, userId: string, updates: Partial<NewRecipe>, chosen?: (string | undefined)[]): Promise<Recipe | null> {
+    return db.transaction(async (tx) => {
+      const mine = and(eq(recipes.id, id), eq(recipes.createdBy, userId));
+      const [before] = await tx.select().from(recipes).where(mine).for('update');
+      if (!before) return null;
+      const result = await tx.update(recipes).set({ ...withTidyIngredients(updates), updatedAt: new Date() }).where(mine).returning();
+      if (updates.ingredients) await linkRecipe(tx, result[0], before.ingredients, chosen);
+      return result[0];
+    });
   },
 
   async delete(id: string, userId: string): Promise<boolean> {
@@ -285,7 +468,7 @@ export const shoppingListQueries = {
   async syncPlannedItems(
     userId: string,
     plan: Pick<MealPlan, 'id' | 'name'>,
-    loadItems: () => Promise<{ name: string; quantity: string | null; recipeId: string | null }[]>,
+    loadItems: () => Promise<{ ingredientId: string; name: string; quantity: string | null; recipeId: string | null }[]>,
   ): Promise<void> {
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shopping-list:${userId}`}))`);
@@ -309,23 +492,22 @@ export const shoppingListQueries = {
 
       const existing = await tx.select().from(shoppingListItems)
         .where(and(eq(shoppingListItems.shoppingListId, list.id), eq(shoppingListItems.fromPlan, true)));
-      const keyFor = (name: string, quantity: string | null) => readItem({ name, quantity, fromPlan: true }).key;
       const rows = new Map<string, ShoppingListItem[]>();
       for (const row of existing) {
-        const key = keyFor(row.name, row.quantity);
+        const key = itemKey(row);
         rows.set(key, [...(rows.get(key) ?? []), row]);
       }
 
       const kept = new Set<string>();
       const missing: typeof items = [];
       for (const item of items) {
-        const [row, ...repeats] = rows.get(keyFor(item.name, item.quantity)) ?? [];
+        const [row, ...repeats] = rows.get(item.ingredientId) ?? [];
         if (!row) {
           missing.push(item);
           continue;
         }
         kept.add(row.id);
-        const had = [row, ...repeats].map((one) => readItem(one).quantity).reduce(addQuantities, null);
+        const had = [row, ...repeats].map((one) => one.quantity).reduce(addQuantities, null);
         const checked = row.checked && repeats.every((one) => one.checked) && !needsMore(had, item.quantity);
         if (row.name !== item.name || row.quantity !== item.quantity || row.recipeId !== item.recipeId || row.checked !== checked) {
           await tx.update(shoppingListItems).set({ ...item, checked }).where(eq(shoppingListItems.id, row.id));
@@ -363,6 +545,7 @@ export const shoppingListQueries = {
    * them, and the page shows both as one line.
    */
   async addBuiltMeal(userId: string, meal: string, items: { name: string; quantity: string | null }[]): Promise<void> {
+    const entries = await ingredientQueries.findOrCreateAll(userId, items.map(({ name }) => name));
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shopping-list:${userId}`}))`);
       const current = await tx.select().from(shoppingLists)
@@ -379,25 +562,24 @@ export const shoppingListQueries = {
           eq(shoppingListItems.checked, false),
         ));
 
-      for (const item of items) {
-        const { key } = readItem({ ...item, fromPlan: false });
-        const same = waiting.find((other) => readItem(other).key === key);
+      for (const [index, { quantity }] of items.entries()) {
+        const { id: ingredientId, name } = entries[index];
+        const same = waiting.find((other) => other.ingredientId === ingredientId);
         if (same) {
           await tx.update(shoppingListItems)
             .set({
-              quantity: addQuantities(readItem(same).quantity, item.quantity)?.slice(0, 100) ?? null,
-              name: readItem(same).name,
+              quantity: addQuantities(same.quantity, quantity)?.slice(0, 100) ?? null,
               builtFor: [...new Set([...same.builtFor, meal])],
             })
             .where(eq(shoppingListItems.id, same.id));
         } else {
-          await tx.insert(shoppingListItems).values({ ...item, shoppingListId: list.id, builtFor: [meal] });
+          await tx.insert(shoppingListItems).values({ ingredientId, name, quantity, shoppingListId: list.id, builtFor: [meal] });
         }
       }
     });
   },
 
-  async updateItem(itemId: string, userId: string, updates: Partial<Pick<ShoppingListItem, 'name' | 'quantity' | 'checked' | 'needed'>>): Promise<ShoppingListItem | null> {
+  async updateItem(itemId: string, userId: string, updates: Partial<Pick<ShoppingListItem, 'quantity' | 'checked' | 'needed'>>): Promise<ShoppingListItem | null> {
     const item = await db.select({ item: shoppingListItems })
       .from(shoppingListItems)
       .innerJoin(shoppingLists, eq(shoppingListItems.shoppingListId, shoppingLists.id))

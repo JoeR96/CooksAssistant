@@ -7,7 +7,7 @@ The bounded context that holds the user's current shopping list. Owns `shopping_
 A Shopping List is **derived from a Meal Plan**, not built ingredient-by-ingredient. The flow:
 
 1. Any change to a Planned Meal calls `syncShoppingListAfterPlanChange` in `lib/services/shopping-list-generator.ts`. So does editing a Recipe, through `refreshCurrentShoppingList`.
-2. The generator aggregates the ingredient strings of meals still `planned` (cooked and skipped meals need nothing), giving each ingredient one item with its amounts added up. `lib/ingredients` decides which ingredient a line means.
+2. The generator adds up the Recipe Ingredients of meals still `planned` (cooked and skipped meals need nothing), giving each catalogue Ingredient one item.
 3. `syncPlannedItems` adds and removes only what differs, so ticks survive, unless more is now needed than was bought. Items the user typed in (`from_plan = false`) are never touched.
 4. A change to another week does not take over the list until the current plan has ended. "Shop for this week" (`POST /api/shopping-list/generate`) switches on purpose, which clears old planned items and anything ticked.
 
@@ -19,21 +19,21 @@ A user has one current Shopping List at a time (the most recently updated). The 
 
 ## One line per ingredient
 
-Planned items, Built Meals and typed items keep their own rows, because each is updated separately. `shoppingLines` in `lib/shopping/lines.ts` joins the rows for one ingredient into one line, with bought and still-to-buy kept apart. Always compare items with `readItem(item).key`, never by name.
+Planned items, Built Meals and typed items keep their own rows, because each is updated separately. `shoppingLines` in `lib/shopping/lines.ts` joins the rows for one ingredient into one line, with bought and still-to-buy kept apart. Always compare items with `itemKey`, never by name. Typed text is matched to the catalogue too, and things that aren't food, such as kitchen roll, have no `ingredient_id`.
 
 ## Pages
 
-- `app/shopping-list/page.tsx` — current list grouped by aisle. Aisles are guessed from the words in `lib/shopping/aisles.ts`, not stored.
-- Cupboard items (`lib/shopping/cupboard.ts`) that come only from the plan sit in one "Check your cupboard" panel until marked `needed`. Ticked lines move to "In the basket". `isToBuy` decides what is left.
+- `app/shopping-list/page.tsx` — current list grouped by aisle. The aisle comes from the catalogue, which starts with a guess from `lib/shopping/aisles.ts`.
+- Pantry items that come only from the plan sit in one "Check your pantry" panel until marked `needed`. Ticked lines move to "In the basket". `isToBuy` decides what is left.
 - The share button sends what is still to buy as plain text, one item per line and in aisle order (`lib/shopping/export.ts`), so Notes on iPhone can turn it into a checklist.
 
 ## API
 
 - `GET /api/shopping-list` — current list with items (or empty)
 - `POST /api/shopping-list/generate` — `{ mealPlanId }`. Points the current list at this Meal Plan.
-- `POST /api/shopping-list/items` — add an ad-hoc item (`{ name, quantity? }`)
+- `POST /api/shopping-list/items` — add an ad-hoc item (`{ name }`, or `{ ingredientId }` from the catalogue)
 - `POST /api/shopping-list/meals` — add a Built Meal (`{ meal, items: [{ name, quantity }] }`), returns the list's items
-- `PATCH /api/shopping-list/items/[itemId]` — toggle `checked` or `needed`, edit `name` / `quantity`
+- `PATCH /api/shopping-list/items/[itemId]` — toggle `checked` or `needed`, edit `quantity`
 - `DELETE /api/shopping-list/items/[itemId]`
 
 ## Conventions

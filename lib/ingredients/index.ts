@@ -52,8 +52,8 @@ const toNumber = (text: string) =>
   }, 0);
 
 /** Splits "1 1/2 tbsp of olive oil" into the amount and "olive oil". A range gives its larger end. */
-function splitAmount(text: string): { amount: IngredientAmount | null; rest: string } {
-  let rest = text.replace(/[½¼¾⅓⅔⅛]/g, (character) => ` ${FRACTIONS[character]}`).trim().replace(/^an?\s+(?=\S)/i, "1 ");
+export function splitAmount(text: string): { amount: IngredientAmount | null; rest: string } {
+  let rest = text.replace(/\b(large|small|big|generous) (?=(handful|pinch|knob|bunch|bulb|clove|slice|tin)(e?s)?\b)/i, "").replace(/[½¼¾⅓⅔⅛]/g, (character) => ` ${FRACTIONS[character]}`).trim().replace(/^an?\s+(?=\S)/i, "1 ");
   const found = AMOUNT.exec(rest);
   if (!found) return { amount: null, rest };
   const amount = toNumber(found[2] ?? found[1]);
@@ -73,6 +73,8 @@ const DETAIL = new Set(("large medium small big fresh freshly ripe raw chopped d
   + "cubed halved quartered shredded torn melted softened beaten cooked boneless skinless organic leftover cold warm hot heaped level optional extra").split(" "));
 
 const wordsOf = (text: string) => plain(text).split(/[^a-z0-9'&-]+/).filter(Boolean);
+/** What an ingredient is matched on, so capitals and plurals make no difference. */
+export const nameKey = (name: string) => keyOf(wordsOf(name)) || plain(name);
 const keyOf = (words: string[]) => words.map(singular).join(" ");
 
 const byName = new Map<string, string>();
@@ -113,9 +115,6 @@ function identify(text: string, amount: IngredientAmount | null) {
   return { words, bare, match };
 }
 
-/** Every name in the catalogue, for anything that writes recipes and should use the same ones. */
-export const INGREDIENT_NAMES = CATALOGUE_ENTRIES.map(({ name }) => name);
-
 const withoutNotes = (text: string) =>
   text.replace(/\(.*?\)/g, " ").replace(/\b(to taste|to serve|for serving|to garnish|for garnish|as needed|for (the|frying) ?\w*)\s*$/i, " ").replace(/\s+/g, " ").trim();
 const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -133,22 +132,29 @@ function readOne(text: string): ReadIngredient {
   return { key: keyOf(bare) || plain(rest), name: capitalised(rest), known: false, amount };
 }
 
+/** The separate ingredients in a text, or none unless the catalogue has every one. An amount for all of them says nothing about each. */
+function partsOf(text: string, separator: RegExp | string): ReadIngredient[] {
+  const parts = text.split(separator).filter(Boolean).map((part) => readOne(part));
+  return parts.every((part) => part.known) ? parts : [];
+}
+
 /** What a recipe's ingredient line means. "Salt and pepper" gives two, and an empty line none. */
 export function readIngredients(line: string): ReadIngredient[] {
   const text = withoutNotes(line) || line.trim();
   if (!text) return [];
-  if (!splitAmount(text).amount) {
-    const parts = text.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/i).filter(Boolean).map(readOne);
-    if (parts.length > 1 && parts.every((part) => part.known)) return parts;
+  const { amount, rest } = splitAmount(text);
+  const whole = readOne(text);
+  if (whole.known) {
+    // "Salt, pepper" is two things, but "tomatoes, chopped" is one.
+    const listed = amount ? [] : partsOf(rest, /\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/i);
+    return listed.length > 1 ? listed : [whole];
   }
-  return [readOne(text)];
-}
-
-/** What a line someone typed on the shopping list means. Text the catalogue doesn't have is kept exactly as typed. */
-export function readShoppingText(text: string): ReadIngredient {
-  const all = readIngredients(text);
-  if (all.length === 1 && all[0].known) return all[0];
-  return { key: keyOf(plain(text).split(" ")), name: text.trim(), known: false, amount: null };
+  const parts = partsOf(amount ? rest.split(",")[0] : rest, amount ? /\s+and\s+/i : /\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/i);
+  if (parts.length > 1) return parts;
+  // "Red and green peppers"
+  const shared = /^(\w+) and (\w+) (\w+)$/i.exec(rest.split(",")[0].trim());
+  const both = shared ? partsOf(`${shared[1]} ${shared[3]}|${shared[2]} ${shared[3]}`, "|") : [];
+  return both.length > 1 ? both : [whole];
 }
 
 /** Corrects misspelt words in a recipe's ingredient line and leaves the rest as written. */

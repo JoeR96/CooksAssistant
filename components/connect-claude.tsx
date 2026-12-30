@@ -44,7 +44,7 @@ export function ConnectClaude({ address, hasKey, lastUsed }: ConnectClaudeProps)
       setSettingUp(true);
       router.refresh();
     } catch {
-      addToast({ type: "error", title: "Couldn't disconnect Claude. Try again." });
+      addToast({ type: "error", title: "Couldn't disconnect BigClaude. Try again." });
     }
   };
 
@@ -54,19 +54,19 @@ export function ConnectClaude({ address, hasKey, lastUsed }: ConnectClaudeProps)
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.75, mb: 3, p: 2, borderRadius: "16px", border: 1, borderColor: "success.main" }}>
           <CheckCircle color="success" sx={{ fontSize: 36 }} />
           <Box>
-            <Typography component="h2" sx={{ fontWeight: 600, fontSize: "1.125rem" }}>{lastUsed ? "Claude is connected" : "Claude is set up"}</Typography>
-            <Typography color="text.secondary">{lastUsed ? `Last used ${lastUsed}` : "The last time Claude used it will show here."}</Typography>
+            <Typography component="h2" sx={{ fontWeight: 600, fontSize: "1.125rem" }}>{lastUsed ? "BigClaude is connected" : "BigClaude is set up"}</Typography>
+            <Typography color="text.secondary">{lastUsed ? `Last used ${lastUsed}` : "The last time BigClaude used it will show here."}</Typography>
           </Box>
         </Box>
-        <Typography component="h2" sx={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.125rem" }}>Things to ask Claude</Typography>
+        <Typography component="h2" sx={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.125rem" }}>Things to ask BigClaude</Typography>
         {ASKS.map((ask) => <CopyRow key={ask} label="Request" value={ask} plain />)}
         <Box sx={{ display: "flex", gap: 1.5, mt: 4 }}>
           <Button variant="outlined" onClick={() => setSettingUp(true)} sx={{ flex: 1, minHeight: 48 }}>Set up again</Button>
           <Button variant="outlined" color="error" onClick={() => setDisconnecting(true)} sx={{ flex: 1, minHeight: 48 }}>Disconnect</Button>
         </Box>
         <Dialog open={disconnecting} onClose={() => setDisconnecting(false)} aria-labelledby="disconnect-title">
-          <DialogTitle id="disconnect-title">Disconnect Claude?</DialogTitle>
-          <DialogContent>Claude won&apos;t be able to see or add recipes until you set it up again with a new key. Your recipes stay as they are.</DialogContent>
+          <DialogTitle id="disconnect-title">Disconnect BigClaude?</DialogTitle>
+          <DialogContent>BigClaude won&apos;t be able to see or add recipes until you set it up again with a new key. Your recipes stay as they are.</DialogContent>
           <DialogActions sx={{ px: 3, pb: 2.5 }}>
             <Button onClick={() => setDisconnecting(false)} sx={{ minHeight: 44 }}>Cancel</Button>
             <Button color="error" variant="contained" onClick={disconnect} sx={{ minHeight: 44 }}>Disconnect</Button>
@@ -81,7 +81,7 @@ export function ConnectClaude({ address, hasKey, lastUsed }: ConnectClaudeProps)
       {hasKey && !key && <Button startIcon={<ArrowBack />} onClick={() => setSettingUp(false)} sx={{ mb: 1.5, minHeight: 44 }}>Back</Button>}
       <Box component="ol" sx={{ m: 0, pl: 2.5, "& > li": { pb: 3, pl: 0.5 }, "& > li::marker": { fontWeight: 700 } }}>
         <li>
-          <Typography>Create a key. It lets Claude see, add and change your recipes.</Typography>
+          <Typography>Create a key. It lets BigClaude see, add and change your recipes.</Typography>
           {key ? (
             <>
               <CopyRow label="Key" value={`Bearer ${key}`} />
@@ -108,7 +108,7 @@ export function ConnectClaude({ address, hasKey, lastUsed }: ConnectClaudeProps)
           </Typography>
         </li>
         <li>
-          <Typography>Send Claude a YouTube link and ask it to add the recipe.</Typography>
+          <Typography>Send BigClaude a YouTube link and ask it to add the recipe.</Typography>
         </li>
       </Box>
     </Container>
