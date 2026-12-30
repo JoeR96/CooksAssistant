@@ -56,7 +56,7 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
     try {
       const item = await sendJson<ShoppingListItem>("/api/shopping-list/items", "POST", { name });
       const { key, name: added } = readItem(item);
-      if (items.some((other) => !other.checked && readItem(other).key === key)) addToast({ type: "success", title: `${added} was already on the list, so it's one line` });
+      if (items.some((other) => !other.checked && readItem(other).key === key)) addToast({ type: "success", title: `Already on the list: ${added}` });
       setItems((all) => [...all, { ...item, recipes: [] }]);
       setName("");
     } catch {
