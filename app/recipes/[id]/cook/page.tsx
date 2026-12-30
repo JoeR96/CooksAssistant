@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { CookingView } from '@/components/cooking-view';
 import { getUserId } from '@/lib/auth/utils';
-import { toLines } from '@/lib/cooking';
+import { readMethod } from '@/lib/cooking';
 import { addDays, today, weekStart } from '@/lib/dates';
 import { plannedMealQueries, recipeQueries } from '@/lib/db/queries';
 
@@ -11,7 +11,7 @@ export default async function CookPage({ params }: { params: Promise<{ id: strin
   const recipe = (userId ? await recipeQueries.getById(id, userId) : null) ?? (await recipeQueries.getByIdPublic(id));
   if (!recipe) notFound();
 
-  const steps = toLines(recipe.steps ?? '');
+  const steps = readMethod(recipe.steps ?? '');
   if (steps.length === 0) redirect(`/recipes/${id}`);
 
   // The meal this week that cooking this recipe most likely completes: the one nearest today.

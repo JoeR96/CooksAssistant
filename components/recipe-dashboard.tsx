@@ -1,71 +1,65 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Stack } from "@mui/material";
-import { isCourse } from "@/lib/courses";
-import { Recipe } from "@/lib/db/types";
-import { FilterBar } from "./filter-bar";
-import { RecipeGrid } from "./recipe-grid";
+import { useState } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import type { Recipe } from "@/lib/db/types";
+import { COURSE_GROUPS, RECIPE_GROUPS } from "@/lib/recipe-groups";
+import { FilterBar, type RecipeView } from "./filter-bar";
+import { RecipeRows } from "./recipe-rows";
 
-interface RecipeDashboardProps {
-  initialRecipes: Recipe[];
+/** Name matches come first, then recipes that use it, then ones that only mention it. */
+function search(recipes: Recipe[], term: string) {
+  const has = (text?: string | null) => !!text?.toLowerCase().includes(term);
+  const named: Recipe[] = [];
+  const using: { recipe: Recipe; note: string }[] = [];
+  const mentioning: Recipe[] = [];
+  for (const recipe of recipes) {
+    const ingredient = recipe.ingredients.find(has);
+    if (has(recipe.title)) named.push(recipe);
+    else if (ingredient) using.push({ recipe, note: `Has ${ingredient}` });
+    else if (has(recipe.description) || recipe.tags?.some(has)) mentioning.push(recipe);
+  }
+  return { named, using, mentioning };
 }
 
-export function RecipeDashboard({ initialRecipes }: RecipeDashboardProps) {
-  // A meal type, "main" or "side".
-  const [filter, setFilter] = useState("all");
-  const [search, setSearch] = useState("");
-  // null means no filter is on, so the server's own list is shown and stays fresh after an add or edit.
-  const [matches, setMatches] = useState<Recipe[] | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const latest = useRef(0);
+export function RecipeDashboard({ initialRecipes }: { initialRecipes: Recipe[] }) {
+  const [view, setView] = useState<RecipeView>({ search: "", group: "all", course: null, sort: "newest" });
 
-  const isFiltered = filter !== "all" || search !== "";
+  const group = RECIPE_GROUPS.find(({ value }) => value === view.group);
+  const course = COURSE_GROUPS.find(({ value }) => value === view.course);
+  const shown = initialRecipes.filter((recipe) => (group?.has(recipe) ?? true) && (course?.has(recipe) ?? true));
+  if (view.sort === "name") shown.sort((a, b) => a.title.localeCompare(b.title));
 
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    setFailed(false);
-
-    if (!isFiltered) {
-      setMatches(null);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (filter !== "all") params.set(isCourse(filter) ? "course" : "mealType", filter);
-      if (search) params.set("search", search);
-
-      const response = await fetch(`/api/recipes?${params}`);
-      if (!response.ok) throw new Error(`Recipe search returned ${response.status}`);
-      const found: Recipe[] = await response.json();
-      // A slower, older request must not replace newer results.
-      if (request === latest.current) setMatches(found);
-    } catch (error) {
-      console.error("Error fetching recipes:", error);
-      if (request === latest.current) setFailed(true);
-    } finally {
-      if (request === latest.current) setIsLoading(false);
-    }
-  }, [isFiltered, filter, search]);
-
-  useEffect(() => {
-    load();
-  }, [load, initialRecipes]);
+  const term = view.search.trim().toLowerCase();
+  const { named, using, mentioning } = search(shown, term);
+  const sections = term
+    ? [
+        { title: "", rows: named.map((recipe) => ({ recipe })) },
+        { title: "Has it as an ingredient", rows: using },
+        { title: "Also mentions it", rows: mentioning.map((recipe) => ({ recipe })) },
+      ].filter(({ rows }) => rows.length > 0)
+    : [{ title: "", rows: shown.map((recipe) => ({ recipe })) }];
+  const count = sections.reduce((sum, { rows }) => sum + rows.length, 0);
 
   return (
-    <Stack spacing={3}>
-      <FilterBar onFilterChange={setFilter} onSearchChange={setSearch} selected={filter} />
-
-      {failed ? (
-        <Alert severity="error" action={<Button color="inherit" onClick={load}>Try again</Button>}>
-          Couldn&apos;t load your recipes.
-        </Alert>
+    <Stack spacing={2.5}>
+      <FilterBar recipes={initialRecipes} view={view} onChange={setView} />
+      {/* Says how many are left after filtering. The heading already gives the total. */}
+      {(term || group?.value !== "all" || course) && count > 0 && (
+        <Typography aria-live="polite" color="text.secondary">{count} recipe{count === 1 ? "" : "s"}</Typography>
+      )}
+      {count === 0 ? (
+        <Box sx={{ py: 4 }}>
+          <Typography variant="h5" component="h2" sx={{ mb: 1 }}>{initialRecipes.length ? "No recipes match" : "No recipes yet"}</Typography>
+          <Typography color="text.secondary">{initialRecipes.length ? "Try another word, or choose All." : "Recipes you add will appear here."}</Typography>
+        </Box>
       ) : (
-        <RecipeGrid recipes={matches ?? initialRecipes} isLoading={isLoading && !matches} isFiltered={isFiltered} />
+        sections.map(({ title, rows }) => (
+          <Box key={title} component="section" aria-label={title || "Recipes"}>
+            {title && <Typography component="h2" sx={{ mb: 0.5, fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.125rem" }}>{title}</Typography>}
+            <RecipeRows rows={rows} />
+          </Box>
+        ))
       )}
     </Stack>
   );

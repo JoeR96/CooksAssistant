@@ -428,21 +428,26 @@ export const shoppingListQueries = {
 // === Claude connector ===
 
 export const connectorKeyQueries = {
-  async createdAt(userId: string): Promise<Date | null> {
-    const result = await db.select({ createdAt: connectorKeys.createdAt })
+  async get(userId: string): Promise<{ createdAt: Date; lastUsedAt: Date | null } | null> {
+    const result = await db.select({ createdAt: connectorKeys.createdAt, lastUsedAt: connectorKeys.lastUsedAt })
       .from(connectorKeys).where(eq(connectorKeys.userId, userId)).limit(1);
-    return result[0]?.createdAt ?? null;
+    return result[0] ?? null;
+  },
+
+  async delete(userId: string): Promise<void> {
+    await db.delete(connectorKeys).where(eq(connectorKeys.userId, userId));
   },
 
   /** Replaces the user's key, so the old one stops working. */
   async set(userId: string, keyHash: string): Promise<void> {
     await db.insert(connectorKeys).values({ userId, keyHash })
-      .onConflictDoUpdate({ target: connectorKeys.userId, set: { keyHash, createdAt: new Date() } });
+      .onConflictDoUpdate({ target: connectorKeys.userId, set: { keyHash, createdAt: new Date(), lastUsedAt: null } });
   },
 
-  async findUserId(keyHash: string): Promise<string | null> {
-    const result = await db.select({ userId: connectorKeys.userId })
-      .from(connectorKeys).where(eq(connectorKeys.keyHash, keyHash)).limit(1);
+  /** The key's owner, noting that the key was used. */
+  async use(keyHash: string): Promise<string | null> {
+    const result = await db.update(connectorKeys).set({ lastUsedAt: new Date() })
+      .where(eq(connectorKeys.keyHash, keyHash)).returning({ userId: connectorKeys.userId });
     return result[0]?.userId ?? null;
   },
 };

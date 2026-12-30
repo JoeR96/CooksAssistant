@@ -14,6 +14,8 @@ export const recipes = pgTable('recipes', {
   mealType: mealTypeEnum('meal_type').notNull(),
   // A meal is complete by itself, a main needs a side, and a side goes with a main.
   course: courseEnum('course').notNull().default('meal'),
+  // A dessert, yoghurt bowl or other sweet dish, whatever meal it's for.
+  sweet: boolean('sweet').default(false).notNull(),
   // How many the ingredients are for. Null when unknown, and then amounts can't be scaled.
   servings: integer('servings'),
   ingredients: json('ingredients').$type<string[]>().notNull(),
@@ -95,5 +97,7 @@ export const shoppingListItems = pgTable('shopping_list_items', {
 export const connectorKeys = pgTable('connector_keys', {
   userId: varchar('user_id', { length: 255 }).primaryKey(),
   keyHash: varchar('key_hash', { length: 64 }).notNull().unique(),
+  // Null until Claude first uses this key.
+  lastUsedAt: timestamp('last_used_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

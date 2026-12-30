@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Box, Button, Container, IconButton, Typography } from "@mui/material";
 import { Close, TimerOutlined } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
-import { clock, durationLabel, ingredientsForStep, timerSeconds } from "@/lib/cooking";
+import { clock, durationLabel, ingredientsForStep, timerSeconds, type Step } from "@/lib/cooking";
 import { weekdayName } from "@/lib/dates";
 import type { MealType } from "@/lib/db/types";
 import { mealTypeInfo } from "@/lib/meal-types";
@@ -14,7 +14,7 @@ import { useToast } from "./toast";
 
 interface CookingViewProps {
   recipe: { id: string; title: string; ingredients: string[] };
-  steps: string[];
+  steps: Step[];
   /** The planned meal this completes, if there is one. */
   meal: { id: string; mealPlanId: string; scheduledDate: string; mealType: MealType } | null;
 }
@@ -112,7 +112,7 @@ export function CookingView({ recipe, steps, meal }: CookingViewProps) {
     }
   };
 
-  const step = steps[index];
+  const { text: step, section } = steps[index];
   const last = index === steps.length - 1;
   const seconds = timerSeconds(step);
   const needed = ingredientsForStep(step, recipe.ingredients);
@@ -133,7 +133,7 @@ export function CookingView({ recipe, steps, meal }: CookingViewProps) {
 
       <Container maxWidth="md" sx={{ flex: 1, py: 3 }}>
         <Typography component="h1" ref={heading} tabIndex={-1} sx={{ mb: 1.5, fontWeight: 600, color: "primary.main", outline: "none" }}>
-          Step {index + 1} of {steps.length}
+          Step {index + 1} of {steps.length}{section && `: ${section}`}
         </Typography>
         <Typography sx={{ fontSize: { xs: "1.625rem", sm: "2.25rem" }, fontWeight: 500, lineHeight: 1.35, overflowWrap: "anywhere" }}>{step}</Typography>
 

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Button, Container, IconButton, Link, Typography } from "@mui/material";
-import { ContentCopy } from "@mui/icons-material";
+import { useRouter } from "next/navigation";
+import { Box, Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link, Typography } from "@mui/material";
+import { ArrowBack, CheckCircle, ContentCopy } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
 import { useToast } from "./toast";
 
@@ -10,10 +11,17 @@ interface ConnectClaudeProps {
   /** Where Claude's connector is served. */
   address: string;
   hasKey: boolean;
+  /** "today at 15:21". Null if Claude hasn't used the key, or not since the app began noting it. */
+  lastUsed: string | null;
 }
 
-export function ConnectClaude({ address, hasKey }: ConnectClaudeProps) {
+const ASKS = ["Add this to my recipes: [paste a YouTube link]", "Find my recipes that use orzo", "Mark my hasselback potatoes as a side"];
+
+export function ConnectClaude({ address, hasKey, lastUsed }: ConnectClaudeProps) {
   const { addToast } = useToast();
+  const router = useRouter();
+  const [settingUp, setSettingUp] = useState(!hasKey);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [key, setKey] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -28,8 +36,49 @@ export function ConnectClaude({ address, hasKey }: ConnectClaudeProps) {
     }
   };
 
+  const disconnect = async () => {
+    setDisconnecting(false);
+    try {
+      await sendJson("/api/connector-key", "DELETE");
+      setKey("");
+      setSettingUp(true);
+      router.refresh();
+    } catch {
+      addToast({ type: "error", title: "Couldn't disconnect Claude. Try again." });
+    }
+  };
+
+  if (!settingUp) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.75, mb: 3, p: 2, borderRadius: "16px", border: 1, borderColor: "success.main" }}>
+          <CheckCircle color="success" sx={{ fontSize: 36 }} />
+          <Box>
+            <Typography component="h2" sx={{ fontWeight: 600, fontSize: "1.125rem" }}>{lastUsed ? "Claude is connected" : "Claude is set up"}</Typography>
+            <Typography color="text.secondary">{lastUsed ? `Last used ${lastUsed}` : "The last time Claude used it will show here."}</Typography>
+          </Box>
+        </Box>
+        <Typography component="h2" sx={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.125rem" }}>Things to ask Claude</Typography>
+        {ASKS.map((ask) => <CopyRow key={ask} label="Request" value={ask} plain />)}
+        <Box sx={{ display: "flex", gap: 1.5, mt: 4 }}>
+          <Button variant="outlined" onClick={() => setSettingUp(true)} sx={{ flex: 1, minHeight: 48 }}>Set up again</Button>
+          <Button variant="outlined" color="error" onClick={() => setDisconnecting(true)} sx={{ flex: 1, minHeight: 48 }}>Disconnect</Button>
+        </Box>
+        <Dialog open={disconnecting} onClose={() => setDisconnecting(false)} aria-labelledby="disconnect-title">
+          <DialogTitle id="disconnect-title">Disconnect Claude?</DialogTitle>
+          <DialogContent>Claude won&apos;t be able to see or add recipes until you set it up again with a new key. Your recipes stay as they are.</DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <Button onClick={() => setDisconnecting(false)} sx={{ minHeight: 44 }}>Cancel</Button>
+            <Button color="error" variant="contained" onClick={disconnect} sx={{ minHeight: 44 }}>Disconnect</Button>
+          </DialogActions>
+        </Dialog>
+      </Container>
+    );
+  }
+
   return (
     <Container maxWidth="sm" sx={{ py: 2 }}>
+      {hasKey && !key && <Button startIcon={<ArrowBack />} onClick={() => setSettingUp(false)} sx={{ mb: 1.5, minHeight: 44 }}>Back</Button>}
       <Box component="ol" sx={{ m: 0, pl: 2.5, "& > li": { pb: 3, pl: 0.5 }, "& > li::marker": { fontWeight: 700 } }}>
         <li>
           <Typography>Create a key. It lets Claude see, add and change your recipes.</Typography>
@@ -66,7 +115,7 @@ export function ConnectClaude({ address, hasKey }: ConnectClaudeProps) {
   );
 }
 
-function CopyRow({ label, value }: { label: string; value: string }) {
+function CopyRow({ label, value, plain = false }: { label: string; value: string; plain?: boolean }) {
   const { addToast } = useToast();
   const copy = async () => {
     try {
@@ -79,7 +128,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1.5, pl: 2, pr: 0.5, py: 0.5, border: 1, borderColor: "divider", borderRadius: "12px", bgcolor: "background.paper" }}>
-      <Typography component="code" sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", fontFamily: "monospace", fontSize: "0.9375rem" }}>{value}</Typography>
+      <Typography component={plain ? "span" : "code"} sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", fontFamily: plain ? undefined : "monospace", fontSize: "0.9375rem" }}>{value}</Typography>
       <IconButton onClick={copy} aria-label={`Copy ${label.toLowerCase()}`} sx={{ width: 44, height: 44 }}><ContentCopy /></IconButton>
     </Box>
   );

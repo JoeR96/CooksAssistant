@@ -13,6 +13,32 @@ export const parseSteps = (text: string) =>
     .map((line) => line.replace(BULLET, "").replace(/^(step\s+\d+\s*[.:)-]?|\d+\s*[.)])(\s+|$)/i, "").trim())
     .filter(Boolean);
 
+export interface Step {
+  text: string;
+  /** The heading it is under, such as "Make the sauce base". */
+  section: string | null;
+}
+
+const ENDS_LIKE_A_SENTENCE = /[.!?…)]["'”’]?$/;
+
+/**
+ * The steps of a saved method, with headings kept apart. A heading is a short line without closing
+ * punctuation. Many methods have no punctuation at all, so this only counts when most lines do.
+ */
+export function readMethod(text: string): Step[] {
+  const lines = toLines(text);
+  const punctuated = lines.filter((line) => ENDS_LIKE_A_SENTENCE.test(line)).length;
+  const hasHeadings = punctuated * 2 >= lines.length;
+  const steps: Step[] = [];
+  let section: string | null = null;
+  lines.forEach((line, index) => {
+    const isHeading = hasHeadings && index < lines.length - 1 && line.length <= 45 && !ENDS_LIKE_A_SENTENCE.test(line);
+    if (isHeading) section = line.replace(/:$/, "");
+    else steps.push({ text: line, section });
+  });
+  return steps;
+}
+
 const HOURS = /(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*\d+(?:\.\d+)?)?\s*(?:hours?|hrs?)\b/i;
 const MINUTES = /(\d+)(?:\s*(?:-|–|to)\s*\d+)?\s*(?:minutes?|mins?)\b/i;
 

@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const userId = await requireAuth();
     const body = await request.json();
 
-    const { title, description, mealType, course, servings, ingredients, steps, tags, imageUrl } = body;
+    const { title, description, mealType, course, sweet, servings, ingredients, steps, tags, imageUrl } = body;
 
     if (!title || !ingredients || !steps || !mealType) {
       return NextResponse.json(
@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
       description,
       mealType,
       course: courseEnum.enumValues.find((value) => value === course),
+      sweet: typeof sweet === "boolean" ? sweet : undefined,
       servings: servingsSchema.parse(servings),
       ingredients,
       steps,

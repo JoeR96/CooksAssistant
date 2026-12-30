@@ -35,13 +35,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const userId = await requireAuth();
     const body = await request.json();
 
-    const { title, description, mealType, course, servings, ingredients, steps, tags, imageUrl } = body;
+    const { title, description, mealType, course, sweet, servings, ingredients, steps, tags, imageUrl } = body;
 
     const updatedRecipe = await recipeQueries.update(id, userId, {
       title,
       description,
       mealType,
       course: courseEnum.enumValues.find((value) => value === course),
+      sweet: typeof sweet === "boolean" ? sweet : undefined,
       servings: servingsSchema.parse(servings),
       ingredients,
       steps,
