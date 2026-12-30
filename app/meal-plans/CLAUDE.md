@@ -15,6 +15,7 @@ Mutations to `planned_meals` always verify ownership by joining through `meal_pl
 
 ## API
 
+- `GET /api/meal-plans/meals?from=&to=` — every Planned Meal between two days. "Add to plan" on a recipe uses it to show what each slot already holds.
 - `POST /api/meal-plans/meals` — plan a Recipe for a day (`{ recipeId, scheduledDate, mealType, servings?, quickSides?, sideRecipeIds? }`), creating that week's Meal Plan if needed. This is what the screens use.
 - `GET /api/meal-plans` — list user's plans
 - `POST /api/meal-plans` — create a plan (`{ name, startDate, endDate }`)

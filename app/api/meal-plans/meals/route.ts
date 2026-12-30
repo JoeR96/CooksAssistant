@@ -19,6 +19,15 @@ const bodySchema = z.object({
   sideRecipeIds: z.array(z.uuid()).max(10).default([]),
 });
 
+/** Every meal planned between two days, whichever Meal Plan holds it. */
+export async function GET(request: NextRequest) {
+  const userId = await requireAuth();
+  const { searchParams } = new URL(request.url);
+  const [from, to] = [searchParams.get('from'), searchParams.get('to')];
+  if (!isDay(from) || !isDay(to)) return NextResponse.json({ error: 'from and to must be dates' }, { status: 400 });
+  return NextResponse.json(await plannedMealQueries.listBetween(userId, from, to));
+}
+
 /** Plans a Recipe for a day, with any sides, creating that week's Meal Plan if this is its first meal. */
 export async function POST(request: NextRequest) {
   const userId = await requireAuth();
