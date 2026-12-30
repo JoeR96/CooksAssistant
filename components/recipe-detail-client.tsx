@@ -82,7 +82,7 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
               )}
             </Stack>
             <Typography sx={{ mt: 2, color: '#e6e4da' }}>
-              {meal.label}{courseSuffix(recipe.course)} · {recipe.ingredients.length} ingredient{recipe.ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
+              {meal.label}{courseSuffix(recipe.course)}{recipe.servings && ` · Serves ${recipe.servings}`} · {recipe.ingredients.length} ingredient{recipe.ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
             </Typography>
             {recipe.description && (
               <Typography sx={{ mt: 1.5, maxWidth: 640 }}>{recipe.description}</Typography>

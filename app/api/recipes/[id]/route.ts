@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/utils";
 import { recipeQueries } from "@/lib/db/queries";
+import { servingsSchema } from "@/lib/servings";
 import { courseEnum } from "@/lib/db/schema";
 import { isForeignKeyError } from "@/lib/db/errors";
 import { refreshCurrentShoppingList } from "@/lib/services/shopping-list-generator";
@@ -34,13 +35,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const userId = await requireAuth();
     const body = await request.json();
 
-    const { title, description, mealType, course, ingredients, steps, tags, imageUrl } = body;
+    const { title, description, mealType, course, servings, ingredients, steps, tags, imageUrl } = body;
 
     const updatedRecipe = await recipeQueries.update(id, userId, {
       title,
       description,
       mealType,
       course: courseEnum.enumValues.find((value) => value === course),
+      servings: servingsSchema.parse(servings),
       ingredients,
       steps,
       tags: tags || [],

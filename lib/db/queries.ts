@@ -140,6 +140,7 @@ export const mealPlanQueries = {
         title: recipes.title,
         imageUrl: recipes.imageUrl,
         ingredients: recipes.ingredients,
+        servings: recipes.servings,
       },
     })
       .from(plannedMeals)
@@ -218,7 +219,7 @@ export const plannedMealQueries = {
       .returning();
   },
 
-  async update(id: string, userId: string, updates: Partial<Pick<PlannedMeal, 'status' | 'servings' | 'notes' | 'scheduledDate' | 'mealType'>>): Promise<PlannedMeal | null> {
+  async update(id: string, userId: string, updates: Partial<Pick<PlannedMeal, 'status' | 'servings' | 'quickSides' | 'notes' | 'scheduledDate' | 'mealType'>>): Promise<PlannedMeal | null> {
     // Verify plan ownership via join
     const meal = await db.select({ meal: plannedMeals })
       .from(plannedMeals)
@@ -396,7 +397,7 @@ export const shoppingListQueries = {
     });
   },
 
-  async updateItem(itemId: string, userId: string, updates: Partial<Pick<ShoppingListItem, 'name' | 'quantity' | 'checked'>>): Promise<ShoppingListItem | null> {
+  async updateItem(itemId: string, userId: string, updates: Partial<Pick<ShoppingListItem, 'name' | 'quantity' | 'checked' | 'needed'>>): Promise<ShoppingListItem | null> {
     const item = await db.select({ item: shoppingListItems })
       .from(shoppingListItems)
       .innerJoin(shoppingLists, eq(shoppingListItems.shoppingListId, shoppingLists.id))

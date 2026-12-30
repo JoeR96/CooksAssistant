@@ -1,39 +1,34 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { Box, Button } from "@mui/material";
-import { ContentCopy, IosShare } from "@mui/icons-material";
+import { IconButton, Tooltip } from "@mui/material";
+import { IosShare } from "@mui/icons-material";
 import { useToast } from "./toast";
 
-const noChanges = () => () => {};
-
-/** Shares or copies the list as text. Share only shows where the browser has a share sheet. */
+/** Shares the list as text, or copies it where the browser has no share sheet. */
 export function ShoppingListExport({ text }: { text: string }) {
   const { addToast } = useToast();
-  const canShare = useSyncExternalStore(noChanges, () => typeof navigator.share === "function", () => false);
 
   const share = async () => {
     try {
-      await navigator.share({ text });
+      if (typeof navigator.share === "function") {
+        await navigator.share({ text });
+        return;
+      }
     } catch (error) {
-      // Closing the share sheet also rejects, and needs no message.
-      if ((error as Error).name !== "AbortError") addToast({ type: "error", title: "Couldn't share the list. Try Copy list." });
+      // Closing the share sheet also rejects, and needs no message. After any other problem, copy instead.
+      if ((error as Error).name === "AbortError") return;
     }
-  };
-
-  const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
       addToast({ type: "success", title: "Copied. Paste it into Notes or any other app." });
     } catch {
-      addToast({ type: "error", title: "Couldn't copy the list." });
+      addToast({ type: "error", title: "Couldn't share the list." });
     }
   };
 
   return (
-    <Box sx={{ display: "flex", gap: 1, mt: 1.5 }}>
-      {canShare && <Button variant="outlined" startIcon={<IosShare />} onClick={share} sx={{ flex: 1, minHeight: 44 }}>Share list</Button>}
-      <Button variant="outlined" startIcon={<ContentCopy />} onClick={copy} sx={{ flex: { xs: 1, md: "none" }, minHeight: 44 }}>Copy list</Button>
-    </Box>
+    <Tooltip title="Share what's left to buy">
+      <IconButton aria-label="Share the list" onClick={share} sx={{ width: 48, height: 48, border: 1, borderColor: "divider", borderRadius: "12px" }}><IosShare /></IconButton>
+    </Tooltip>
   );
 }

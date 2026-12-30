@@ -10,6 +10,7 @@ import { addDays, dayLabel, weekDays, weekdayName } from "@/lib/dates";
 import { courseInfo } from "@/lib/courses";
 import type { Course, MealType, PlannedMealWithTitle } from "@/lib/db/types";
 import { MEAL_TYPES, mealTypeInfo } from "@/lib/meal-types";
+import { quickSideNames } from "@/lib/quick-sides";
 import { AddMealDialog } from "./add-meal-dialog";
 import { useToast } from "./toast";
 
@@ -27,7 +28,7 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
   const router = useRouter();
   const { addToast } = useToast();
   const [, startTransition] = useTransition();
-  const [target, setTarget] = useState<{ day: string; mealType: MealType; course?: Course } | null>(null);
+  const [target, setTarget] = useState<{ day: string; mealType: MealType; sidesFor?: PlannedMealWithTitle } | null>(null);
   const [removed, setRemoved] = useState<string[]>([]);
 
   const shown = meals.filter((meal) => !removed.includes(meal.id));
@@ -38,7 +39,7 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
 
   const remove = async (meal: PlannedMealWithTitle) => {
     setRemoved((ids) => [...ids, meal.id]);
-    const { recipeId, scheduledDate, mealType, servings, notes, status } = meal;
+    const { recipeId, scheduledDate, mealType, servings, quickSides, notes, status } = meal;
     try {
       await sendJson(`/api/meal-plans/${meal.mealPlanId}/meals/${meal.id}`, "DELETE");
       addToast({
@@ -48,7 +49,7 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
           label: "Undo",
           onClick: async () => {
             try {
-              await sendJson(`/api/meal-plans/${meal.mealPlanId}/meals`, "POST", { recipeId, scheduledDate, mealType, servings, notes, status });
+              await sendJson(`/api/meal-plans/${meal.mealPlanId}/meals`, "POST", { recipeId, scheduledDate, mealType, servings, quickSides, notes, status });
               refresh();
             } catch {
               addToast({ type: "error", title: `Couldn't put ${meal.title} back.` });
@@ -82,6 +83,7 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
       >
         <Box component={Link} href={`/recipes/${meal.recipeId}`} sx={{ flex: 1, minWidth: 0, py: 1.25, pl: 1.5, color: "inherit", textDecoration: "none" }}>
           <Typography sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere", fontSize: { md: "0.875rem" } }}>{meal.title}</Typography>
+          {meal.quickSides.length > 0 && <Typography sx={{ fontSize: "0.875rem", overflowWrap: "anywhere" }}>with {quickSideNames(meal.quickSides)}</Typography>}
           <Typography sx={{ fontSize: "0.8125rem", color: "#e6e4da" }}>
             {showSlot && `${mealTypeInfo(meal.mealType).label} · `}
             {meal.course !== "meal" && `${courseInfo(meal.course).label} · `}
@@ -92,14 +94,14 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
           <Close fontSize="small" />
         </IconButton>
       </Box>
-      {meal.course === "main" && meal.status === "planned" && !inSlot(meal, "side") && (
+      {meal.course === "main" && meal.status === "planned" && (meal.quickSides.length > 0 || !inSlot(meal, "side")) && (
         <Button
-          startIcon={<Add />}
-          aria-label={`Add a side to ${meal.title}`}
-          onClick={() => setTarget({ day: meal.scheduledDate, mealType: meal.mealType, course: "side" })}
+          startIcon={meal.quickSides.length > 0 ? undefined : <Add />}
+          aria-label={`${meal.quickSides.length > 0 ? "Change the sides for" : "Add a side to"} ${meal.title}`}
+          onClick={() => setTarget({ day: meal.scheduledDate, mealType: meal.mealType, sidesFor: meal })}
           sx={{ minHeight: 44 }}
         >
-          Add a side
+          {meal.quickSides.length > 0 ? "Change sides" : "Add a side"}
         </Button>
       )}
     </Box>
@@ -169,9 +171,9 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
       <AddMealDialog
         target={target}
         onClose={() => setTarget(null)}
-        onAdded={(title, day) => {
+        onAdded={(message) => {
           setTarget(null);
-          addToast({ type: "success", title: `${title} added to ${weekdayName(day)}` });
+          addToast({ type: "success", title: message });
           refresh();
         }}
       />

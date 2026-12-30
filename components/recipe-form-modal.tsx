@@ -22,6 +22,7 @@ import { sendJson } from "@/lib/api-client";
 import { parseIngredients, parseSteps } from "@/lib/cooking";
 import { courseInfo } from "@/lib/courses";
 import type { Course, MealType, Recipe } from "@/lib/db/types";
+import { MAX_SERVINGS } from "@/lib/servings";
 import { ImageUpload } from "./image-upload";
 import { CourseToggle, MealTypeToggle } from "./meal-slot-fields";
 
@@ -36,6 +37,7 @@ const toFormData = (recipe?: Recipe) => ({
   title: recipe?.title ?? "",
   mealType: recipe?.mealType ?? ("dinner" as MealType),
   course: recipe?.course ?? ("meal" as Course),
+  servings: recipe?.servings?.toString() ?? "",
   ingredients: recipe?.ingredients?.join("\n") ?? "",
   steps: recipe?.steps ?? "",
   description: recipe?.description ?? "",
@@ -92,6 +94,7 @@ export function RecipeFormModal({ open, onClose, recipe, isEditing = false }: Re
         description: form.description.trim(),
         mealType: form.mealType,
         course: form.course,
+        servings: Number(form.servings) || null,
         ingredients,
         steps: steps.join("\n"),
         tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
@@ -139,6 +142,16 @@ export function RecipeFormModal({ open, onClose, recipe, isEditing = false }: Re
             <CourseToggle value={form.course} onChange={set("course")} />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>{courseInfo(form.course).hint}</Typography>
           </Box>
+          <TextField
+            label="Serves"
+            helperText="How many people the ingredients feed. Your shopping list uses it to work out amounts."
+            value={form.servings}
+            onChange={(event) => {
+              const typed = event.target.value.replace(/\D/g, "");
+              if (Number(typed) <= MAX_SERVINGS) set("servings")(typed);
+            }}
+            slotProps={{ htmlInput: { inputMode: "numeric" } }}
+          />
           <TextField
             fullWidth
             multiline

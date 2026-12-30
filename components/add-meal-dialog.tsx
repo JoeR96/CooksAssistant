@@ -21,16 +21,16 @@ import { ArrowBack, Close, Search } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
 import { weekdayName } from "@/lib/dates";
 import { COURSES, courseSuffix } from "@/lib/courses";
-import type { Course, MealType, Recipe } from "@/lib/db/types";
+import type { Course, MealType, PlannedMealWithTitle, Recipe } from "@/lib/db/types";
 import { mealTypeInfo } from "@/lib/meal-types";
 import { MealTypeToggle, ServingsStepper, Toggle } from "./meal-slot-fields";
-import { NO_SIDES, SidePicker } from "./side-picker";
+import { NONE_CHOSEN, NO_SIDES, SidePicker, type ChosenSides } from "./side-picker";
 
 interface AddMealDialogProps {
-  /** The day and slot to fill, or null when closed. `course` lists only those recipes at first. */
-  target: { day: string; mealType: MealType; course?: Course } | null;
+  /** The day and slot to fill, or null when closed. `sidesFor` goes straight to choosing that main's sides. */
+  target: { day: string; mealType: MealType; sidesFor?: PlannedMealWithTitle } | null;
   onClose: () => void;
-  onAdded: (title: string, day: string) => void;
+  onAdded: (message: string) => void;
 }
 
 const SHOW: { value: Course | "all"; label: string }[] = [
@@ -48,8 +48,10 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
   const [show, setShow] = useState<Course | "all">("all");
   // The main just picked, while its sides are being chosen.
-  const [main, setMain] = useState<Recipe | null>(null);
-  const [sideIds, setSideIds] = useState<string[]>([]);
+  const [main, setMain] = useState<Pick<Recipe, "id" | "title"> | null>(null);
+  // Set when that main is already on the plan.
+  const [planned, setPlanned] = useState<PlannedMealWithTitle | null>(null);
+  const [sides, setSides] = useState<ChosenSides>(NONE_CHOSEN);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -58,8 +60,12 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
     setDay(target.day);
     setMealType(target.mealType);
     setTerm("");
-    setShow(target.course ?? "all");
-    setMain(null);
+    setShow("all");
+    const { sidesFor } = target;
+    setPlanned(sidesFor ?? null);
+    setMain(sidesFor ? { id: sidesFor.recipeId, title: sidesFor.title } : null);
+    setSides({ recipes: [], quick: sidesFor?.quickSides ?? [] });
+    if (sidesFor) setServings(sidesFor.servings);
     setError("");
     let current = true;
     fetch("/api/recipes")
@@ -79,18 +85,18 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
 
   const pick = (recipe: Recipe) => {
     if (recipe.course !== "main") return add(recipe);
-    setSideIds([]);
+    setSides(NONE_CHOSEN);
     setError("");
     setMain(recipe);
   };
 
-  const add = async (recipe: Recipe, sideRecipeIds: string[] = []) => {
+  const add = async (recipe: Pick<Recipe, "id" | "title">, chosen = NONE_CHOSEN) => {
     if (saving) return;
     setSaving(true);
     setError("");
     try {
-      await sendJson("/api/meal-plans/meals", "POST", { recipeId: recipe.id, scheduledDate: day, mealType, servings, sideRecipeIds });
-      onAdded(recipe.title, day);
+      await sendJson("/api/meal-plans/meals", "POST", { recipeId: recipe.id, scheduledDate: day, mealType, servings, sideRecipeIds: chosen.recipes, quickSides: chosen.quick });
+      onAdded(`${recipe.title} added to ${weekdayName(day)}`);
     } catch {
       setError("Couldn't add that meal. Try again.");
     } finally {
@@ -98,11 +104,29 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
     }
   };
 
+  const saveSides = async (meal: PlannedMealWithTitle) => {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      await sendJson(`/api/meal-plans/${meal.mealPlanId}/meals/${meal.id}`, "PATCH", { quickSides: sides.quick });
+      const [recipeId, ...sideRecipeIds] = sides.recipes;
+      if (recipeId) await sendJson("/api/meal-plans/meals", "POST", { recipeId, scheduledDate: day, mealType, servings, sideRecipeIds });
+      onAdded(`Sides saved for ${meal.title}`);
+    } catch {
+      setError("Couldn't save the sides. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sideCount = sides.recipes.length + sides.quick.length;
+
   return (
     <Dialog open={!!target} onClose={onClose} fullWidth maxWidth="sm" fullScreen={isMobile} aria-labelledby="add-meal-title">
       <DialogTitle id="add-meal-title" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.5rem" }}>
         <Box sx={{ display: "flex", alignItems: "center", minWidth: 0 }}>
-          {main && <IconButton aria-label="Back to recipes" onClick={() => setMain(null)} sx={{ ml: -1.5, mr: 0.5 }}><ArrowBack /></IconButton>}
+          {main && !planned && <IconButton aria-label="Back to recipes" onClick={() => setMain(null)} sx={{ ml: -1.5, mr: 0.5 }}><ArrowBack /></IconButton>}
           {main ? "Choose a side" : `Add to ${day && weekdayName(day)}`}
         </Box>
         <IconButton aria-label="Close" onClick={onClose}><Close /></IconButton>
@@ -112,13 +136,13 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
           <DialogContent>
             <Stack spacing={2}>
               <Typography color="text.secondary">To go with {main.title}</Typography>
-              <SidePicker sides={recipes && recipes.filter((recipe) => recipe.course === "side")} value={sideIds} onChange={setSideIds} />
+              <SidePicker sides={recipes && recipes.filter((recipe) => recipe.course === "side")} value={sides} onChange={setSides} servings={servings} />
               {error && <Typography role="alert" color="error">{error}</Typography>}
             </Stack>
           </DialogContent>
           <DialogActions sx={{ px: 3, pt: 1.5, pb: "calc(16px + env(safe-area-inset-bottom))", borderTop: 1, borderColor: "divider" }}>
-            <Button fullWidth variant="contained" disabled={saving} onClick={() => add(main, sideIds)} sx={{ minHeight: 48 }}>
-              {sideIds.length === 0 ? "Add without a side" : `Add with ${sideIds.length} side${sideIds.length === 1 ? "" : "s"}`}
+            <Button fullWidth variant="contained" disabled={saving} onClick={() => (planned ? saveSides(planned) : add(main, sides))} sx={{ minHeight: 48 }}>
+              {planned ? "Save sides" : sideCount === 0 ? "Add without a side" : `Add with ${sideCount} side${sideCount === 1 ? "" : "s"}`}
             </Button>
           </DialogActions>
         </>
@@ -149,7 +173,7 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
                   <Box sx={{ width: 6, alignSelf: "stretch", borderRadius: 3, bgcolor: mealTypeInfo(recipe.mealType).tint }} />
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 600 }}>{recipe.title}</Typography>
-                    <Typography variant="body2" color="text.secondary">{mealTypeInfo(recipe.mealType).label}{courseSuffix(recipe.course)}</Typography>
+                    <Typography variant="body2" color="text.secondary">{mealTypeInfo(recipe.mealType).label}{courseSuffix(recipe.course)}{recipe.servings && ` · Recipe serves ${recipe.servings}`}</Typography>
                   </Box>
                 </ButtonBase>
               ))}

@@ -14,6 +14,8 @@ export const recipes = pgTable('recipes', {
   mealType: mealTypeEnum('meal_type').notNull(),
   // A meal is complete by itself, a main needs a side, and a side goes with a main.
   course: courseEnum('course').notNull().default('meal'),
+  // How many the ingredients are for. Null when unknown, and then amounts can't be scaled.
+  servings: integer('servings'),
   ingredients: json('ingredients').$type<string[]>().notNull(),
   steps: text('steps').notNull(),
   tags: json('tags').$type<string[]>().default([]),
@@ -53,6 +55,8 @@ export const plannedMeals = pgTable('planned_meals', {
   scheduledDate: date('scheduled_date').notNull(),
   mealType: mealTypeEnum('meal_type').notNull(),
   servings: integer('servings').notNull().default(2),
+  // Ids from `lib/quick-sides.ts`, for sides that have no Recipe, such as chips.
+  quickSides: json('quick_sides').$type<string[]>().default([]).notNull(),
   status: plannedMealStatusEnum('status').notNull().default('planned'),
   notes: text('notes'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -78,6 +82,8 @@ export const shoppingListItems = pgTable('shopping_list_items', {
   checked: boolean('checked').default(false).notNull(),
   // True when the item came from a Meal Plan, false when the user typed it in.
   fromPlan: boolean('from_plan').default(false).notNull(),
+  // True when a cupboard item, such as cumin, has run out and has to be bought.
+  needed: boolean('needed').default(false).notNull(),
   // Names of the Built Meals this item is for. Empty when it came from a plan or was typed in.
   builtFor: json('built_for').$type<string[]>().default([]).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),

@@ -7,11 +7,11 @@ import { CalendarMonthOutlined } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
 import { addDays, dayLabel, today, weekdayName } from "@/lib/dates";
 import type { MealType, Recipe } from "@/lib/db/types";
-import { MealTypeToggle, ServingsStepper } from "./meal-slot-fields";
-import { SidePicker, useSides } from "./side-picker";
+import { MealTypeToggle, ServingsStepper, servingsHint } from "./meal-slot-fields";
+import { NONE_CHOSEN, SidePicker, useSides, type ChosenSides } from "./side-picker";
 import { useToast } from "./toast";
 
-export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title" | "mealType" | "course"> }) {
+export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title" | "mealType" | "course" | "servings"> }) {
   const router = useRouter();
   const { addToast } = useToast();
   const [open, setOpen] = useState(false);
@@ -19,7 +19,7 @@ export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title
   const [day, setDay] = useState("");
   const [mealType, setMealType] = useState<MealType>(recipe.mealType);
   const [servings, setServings] = useState(2);
-  const [sideIds, setSideIds] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<ChosenSides>(NONE_CHOSEN);
   const sides = useSides(open && recipe.course === "main");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -29,7 +29,7 @@ export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title
     setDays(Array.from({ length: 14 }, (_, i) => addDays(from, i)));
     setDay(from);
     setMealType(recipe.mealType);
-    setSideIds([]);
+    setChosen(NONE_CHOSEN);
     setError("");
     setOpen(true);
   };
@@ -38,7 +38,7 @@ export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title
     setSaving(true);
     setError("");
     try {
-      await sendJson("/api/meal-plans/meals", "POST", { recipeId: recipe.id, scheduledDate: day, mealType, servings, sideRecipeIds: sideIds });
+      await sendJson("/api/meal-plans/meals", "POST", { recipeId: recipe.id, scheduledDate: day, mealType, servings, sideRecipeIds: chosen.recipes, quickSides: chosen.quick });
       setOpen(false);
       addToast({
         type: "success",
@@ -72,11 +72,11 @@ export function AddToPlanButton({ recipe }: { recipe: Pick<Recipe, "id" | "title
               ))}
             </TextField>
             <MealTypeToggle value={mealType} onChange={setMealType} />
-            <ServingsStepper value={servings} onChange={setServings} />
+            <ServingsStepper value={servings} onChange={setServings} hint={servingsHint(recipe.servings)} />
             {recipe.course === "main" && (
               <Stack spacing={1}>
                 <Typography sx={{ fontWeight: 600 }}>Choose a side</Typography>
-                <SidePicker sides={sides} value={sideIds} onChange={setSideIds} />
+                <SidePicker sides={sides} value={chosen} onChange={setChosen} servings={servings} />
               </Stack>
             )}
             {error && <Typography role="alert" color="error">{error}</Typography>}

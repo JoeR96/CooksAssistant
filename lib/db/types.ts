@@ -26,7 +26,7 @@ export type NewPlannedMeal = InferInsertModel<typeof plannedMeals>;
 export type PlannedMealStatus = 'planned' | 'cooked' | 'skipped';
 
 export interface MealPlanWithMeals extends MealPlan {
-  meals: (PlannedMeal & { recipe: Pick<Recipe, 'id' | 'title' | 'imageUrl' | 'ingredients'> })[];
+  meals: (PlannedMeal & { recipe: Pick<Recipe, 'id' | 'title' | 'imageUrl' | 'ingredients' | 'servings'> })[];
 }
 
 export type PlannedMealWithTitle = PlannedMeal & Pick<Recipe, 'title' | 'course'>;

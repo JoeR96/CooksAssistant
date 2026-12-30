@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/utils';
 import { plannedMealQueries } from '@/lib/db/queries';
 import { plannedMealStatusEnum } from '@/lib/db/schema';
+import { quickSidesSchema } from '@/lib/quick-sides';
 import { syncShoppingListAfterPlanChange } from '@/lib/services/shopping-list-generator';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -9,7 +10,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { id } = await params;
   const body = await request.json();
 
-  const { recipeId, scheduledDate, mealType, servings, notes, status } = body;
+  const { recipeId, scheduledDate, mealType, servings, quickSides, notes, status } = body;
   if (!recipeId || !scheduledDate || !mealType) {
     return NextResponse.json({ error: 'recipeId, scheduledDate, mealType are required' }, { status: 400 });
   }
@@ -19,6 +20,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     scheduledDate,
     mealType,
     servings: servings ?? 2,
+    quickSides: quickSidesSchema.catch([]).parse(quickSides),
     notes: notes ?? null,
     status: plannedMealStatusEnum.enumValues.find((value) => value === status),
   });

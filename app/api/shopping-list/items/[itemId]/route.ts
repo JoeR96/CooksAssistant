@@ -7,6 +7,7 @@ const updateSchema = z.object({
   name: z.string().trim().min(1).max(255),
   quantity: z.string().max(100).nullable(),
   checked: z.boolean(),
+  needed: z.boolean(),
 }).partial().refine((updates) => Object.keys(updates).length > 0);
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {

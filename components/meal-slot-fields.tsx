@@ -52,11 +52,18 @@ export const MealTypeToggle = (props: FieldProps<MealType>) => <Toggle label="Me
 
 export const CourseToggle = (props: FieldProps<Course>) => <Toggle label="Meal, main or side" options={COURSES} {...props} />;
 
-export function ServingsStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+/** Why the shopping list will or won't match the servings chosen. */
+export const servingsHint = (serves: number | null) =>
+  serves ? `The recipe serves ${serves}. Your shopping list follows the number you pick here.` : "The recipe doesn't say how many it serves, so your shopping list will have all of it.";
+
+export function ServingsStepper({ value, onChange, hint }: { value: number; onChange: (value: number) => void; hint?: string }) {
   return (
     <Box role="group" aria-label="Servings" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-      <Typography sx={{ fontWeight: 600 }}>Servings</Typography>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+      <Box>
+        <Typography sx={{ fontWeight: 600 }}>Servings</Typography>
+        {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
+      </Box>
+      <Box sx={{ display: "flex", flexShrink: 0, alignItems: "center", gap: 1 }}>
         <IconButton aria-label="Fewer servings" disabled={value <= 1} onClick={() => onChange(value - 1)} sx={{ width: 44, height: 44 }}>
           <Remove />
         </IconButton>

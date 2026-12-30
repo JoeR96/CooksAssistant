@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, getUserId } from "@/lib/auth/utils";
 import { recipeQueries } from "@/lib/db/queries";
+import { servingsSchema } from "@/lib/servings";
 import { courseEnum, mealTypeEnum } from "@/lib/db/schema";
 
 export async function GET(request: NextRequest) {
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const userId = await requireAuth();
     const body = await request.json();
 
-    const { title, description, mealType, course, ingredients, steps, tags, imageUrl } = body;
+    const { title, description, mealType, course, servings, ingredients, steps, tags, imageUrl } = body;
 
     if (!title || !ingredients || !steps || !mealType) {
       return NextResponse.json(
@@ -43,6 +44,7 @@ export async function POST(request: NextRequest) {
       description,
       mealType,
       course: courseEnum.enumValues.find((value) => value === course),
+      servings: servingsSchema.parse(servings),
       ingredients,
       steps,
       tags: tags || [],
