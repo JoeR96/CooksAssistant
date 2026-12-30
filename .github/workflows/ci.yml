@@ -8,9 +8,9 @@ permissions:
   contents: read
 
 jobs:
-  # The image is handed over as a file, so the server needs no registry login. See scripts/deploy.sh.
   image:
     runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
     env:
       IMAGE: ghcr.io/joer96/cooksassistant:${{ github.sha }}
       CLERK_PUBLISHABLE_KEY: pk_test_ZXZvbHZlZC1mb3gtNDUuY2xlcmsuYWNjb3VudHMuZGV2JA
@@ -22,7 +22,7 @@ jobs:
         options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --build-arg CLERK_PUBLISHABLE_KEY -t "$IMAGE" .
+      - run: docker build --build-arg CLERK_PUBLISHABLE_KEY --build-arg COMMIT=${{ github.sha }} -t "$IMAGE" .
       - name: Start it on an empty database
         run: |
           docker run -d --name web --network host --read-only --tmpfs /tmp -e CLERK_SECRET_KEY=sk_test_ci \
@@ -31,8 +31,46 @@ jobs:
           curl -fsS http://localhost:3000/api/recipes
       - if: failure()
         run: docker logs web
-      - if: github.ref == 'refs/heads/main'
-        run: docker save "$IMAGE" | gzip > image.tar.gz
-      - if: github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
-        with: { name: image, path: image.tar.gz, compression-level: 0, retention-days: 7 }
+      - name: Push the image
+        if: github.ref == 'refs/heads/main'
+        env: { GHCR_TOKEN: "${{ github.token }}" }
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+
+  # Dokploy pulls the "main" tag. See README, Hosting.
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: image
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    concurrency: { group: deploy }
+    env:
+      IMAGE: ghcr.io/joer96/cooksassistant
+      DOKPLOY_WEBHOOK: ${{ secrets.DOKPLOY_WEBHOOK }}
+      GHCR_TOKEN: ${{ github.token }}
+    steps:
+      - name: Point the main tag at this commit
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:main" "$IMAGE:$GITHUB_SHA"
+          docker logout ghcr.io
+          docker manifest inspect "$IMAGE:main" >/dev/null || { echo "::error::The server can't pull the image. Make the package public in its GitHub settings."; exit 1; }
+      - name: Tell Dokploy to deploy it
+        if: env.DOKPLOY_WEBHOOK != ''
+        run: |
+          # Dokploy answers 301 when it ignores a call, so anything but 200 is a failure.
+          code=$(curl -sS -o reply.json -w '%{http_code}' -X POST "$DOKPLOY_WEBHOOK" -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' \
+            -d "{\"ref\":\"$GITHUB_REF\",\"head_commit\":{\"id\":\"$GITHUB_SHA\",\"message\":\"Deploy $GITHUB_SHA\"}}")
+          cat reply.json; [ "$code" = 200 ]
+      - name: Wait for the site to run this commit
+        if: env.DOKPLOY_WEBHOOK != ''
+        run: |
+          for _ in $(seq 60); do
+            reply=$(curl -sS -m 10 https://cooks-assistant.enjoeneer.dev/api/health || true)
+            case $reply in *'"healthy"'*"$GITHUB_SHA"*) echo "$reply"; exit 0;; esac
+            sleep 5
+          done
+          echo "The site still answers: $reply. See the deployment log in Dokploy."; exit 1
+      - if: env.DOKPLOY_WEBHOOK == ''
+        run: echo "::notice::Not deployed, because the DOKPLOY_WEBHOOK secret isn't set."
