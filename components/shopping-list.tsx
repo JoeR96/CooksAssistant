@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Box, Button, Card, Checkbox, Container, IconButton, LinearProgress, Stack, TextField, Typography } from "@mui/material";
 import { Close, RestaurantMenu } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
+import { shoppingListText } from "@/lib/shopping/export";
+import { ShoppingListExport } from "./shopping-list-export";
 import type { ShoppingListItem } from "@/lib/db/types";
 import type { ShoppingItemView } from "@/lib/services/shopping-list-generator";
 import { AISLE_ORDER, aisleFor } from "@/lib/shopping/aisles";
@@ -73,6 +75,7 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
             {left === 0 ? "All done" : `${left} of ${items.length} left`}
           </Typography>
           <LinearProgress variant="determinate" aria-label="Shopping progress" value={((items.length - left) / items.length) * 100} sx={{ height: 8, borderRadius: 4 }} />
+          {left > 0 && <ShoppingListExport text={shoppingListText(groups.flatMap((group) => group.items))} />}
         </Box>
       )}
 

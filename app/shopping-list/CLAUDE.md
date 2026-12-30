@@ -20,6 +20,7 @@ A user has one current Shopping List at a time (the most recently updated). The 
 ## Pages
 
 - `app/shopping-list/page.tsx` — current list grouped by aisle. Aisles are guessed from the words in `lib/shopping/aisles.ts`, not stored.
+- "Share list" and "Copy list" send what is still to buy as plain text, one item per line and in aisle order (`lib/shopping/export.ts`), so Notes on iPhone can turn it into a checklist.
 
 ## API
 
