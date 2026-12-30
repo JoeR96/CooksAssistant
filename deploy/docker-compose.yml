@@ -1,9 +1,9 @@
-# Runs beside Dokploy's apps and joins dokploy-network, so Dokploy's Traefik serves it. Deploy with scripts/deploy.sh.
+# Dokploy runs this file, and .github/workflows/ci.yml tells it when to. See README, Hosting.
 name: cooks-assistant
 services:
   web:
-    image: ghcr.io/joer96/cooksassistant:${COOKS_TAG:?set by scripts/deploy.sh}
-    pull_policy: never
+    image: ghcr.io/joer96/cooksassistant:${COOKS_TAG:-main}
+    pull_policy: always
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -31,6 +31,8 @@ services:
 
   db:
     image: postgres:16-alpine
+    # A fixed name, so Docker refuses to start a second Postgres on the same data, which would corrupt it.
+    container_name: cooks-assistant-db-1
     restart: unless-stopped
     environment: { POSTGRES_DB: cooks_assistant, POSTGRES_USER: cooks, POSTGRES_PASSWORD: "${DB_PASSWORD:?}" }
     volumes: [db:/var/lib/postgresql/data]
@@ -63,7 +65,11 @@ services:
         done
     mem_limit: 128m
 
-volumes: { db: {}, uploads: {}, backups: {} }
+# External, so the data survives deleting the app in Dokploy. Create them once with docker volume create.
+volumes:
+  db: { name: cooks-assistant_db, external: true }
+  uploads: { name: cooks-assistant_uploads, external: true }
+  backups: { name: cooks-assistant_backups, external: true }
 
 networks:
   dokploy-network: { external: true }

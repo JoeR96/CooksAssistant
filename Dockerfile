@@ -22,6 +22,10 @@ RUN mkdir -p /data/uploads && chown -R node:node /data
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 \
     UPLOAD_DIR=/data/uploads MIGRATE_ON_START=true \
     NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
+# Last, so a new commit doesn't invalidate the layers above. /api/health reports it.
+ARG COMMIT
+ENV COMMIT=$COMMIT
+LABEL org.opencontainers.image.source=https://github.com/JoeR96/CooksAssistant
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["wget", "-qO-", "http://127.0.0.1:3000/api/health"]
