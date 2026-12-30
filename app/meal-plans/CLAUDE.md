@@ -15,7 +15,7 @@ Mutations to `planned_meals` always verify ownership by joining through `meal_pl
 
 ## API
 
-- `POST /api/meal-plans/meals` — plan a Recipe for a day (`{ recipeId, scheduledDate, mealType, servings? }`), creating that week's Meal Plan if needed. This is what the screens use.
+- `POST /api/meal-plans/meals` — plan a Recipe for a day (`{ recipeId, scheduledDate, mealType, servings?, sideRecipeIds? }`), creating that week's Meal Plan if needed. This is what the screens use.
 - `GET /api/meal-plans` — list user's plans
 - `POST /api/meal-plans` — create a plan (`{ name, startDate, endDate }`)
 - `GET /api/meal-plans/[id]` — plan with planned meals (joined to recipe summaries)
@@ -27,6 +27,7 @@ Mutations to `planned_meals` always verify ownership by joining through `meal_pl
 
 ## Conventions
 
+- A side is an ordinary Planned Meal. It goes with the main in the same day and slot, so there is no link to keep up to date. Its Recipe's `course` says it is a side.
 - After any change to a Planned Meal, the route calls `syncShoppingListAfterPlanChange`.
 - Dates are plain `YYYY-MM-DD` days. Use `lib/dates.ts`, never `new Date(day)` in local time. "Today" is London time.
 - `recipeId` on `planned_meals` uses `onDelete: 'restrict'` — a Recipe referenced by any Planned Meal cannot be deleted. Surface the constraint to the user; don't silently swallow it.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Box, Typography } from "@mui/material";
 import { Recipe } from "@/lib/db/types";
+import { courseSuffix } from "@/lib/courses";
 import { mealTypeInfo } from "@/lib/meal-types";
 
 export function RecipeCard({ recipe }: { recipe: Recipe }) {
@@ -42,7 +43,7 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
           {recipe.title}
         </Typography>
         <Typography component="p" sx={{ fontSize: "0.8125rem", lineHeight: 1.4, color: "#e6e4da" }}>
-          {meal.label}
+          {meal.label}{courseSuffix(recipe.course)}
           <br />
           {count} ingredient{count !== 1 ? "s" : ""}
         </Typography>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, getUserId } from "@/lib/auth/utils";
 import { recipeQueries } from "@/lib/db/queries";
-import { mealTypeEnum } from "@/lib/db/schema";
+import { courseEnum, mealTypeEnum } from "@/lib/db/schema";
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,9 +9,10 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
 
     const mealType = mealTypeEnum.enumValues.find((value) => value === searchParams.get("mealType"));
+    const course = courseEnum.enumValues.find((value) => value === searchParams.get("course"));
     const term = searchParams.get("search")?.trim() || undefined;
 
-    const recipes = await recipeQueries.find({ userId: userId ?? undefined, mealType, term });
+    const recipes = await recipeQueries.find({ userId: userId ?? undefined, mealType, course, term });
 
     return NextResponse.json(recipes);
   } catch (error) {
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
     const userId = await requireAuth();
     const body = await request.json();
 
-    const { title, description, mealType, ingredients, steps, tags, imageUrl } = body;
+    const { title, description, mealType, course, ingredients, steps, tags, imageUrl } = body;
 
     if (!title || !ingredients || !steps || !mealType) {
       return NextResponse.json(
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
       title,
       description,
       mealType,
+      course: courseEnum.enumValues.find((value) => value === course),
       ingredients,
       steps,
       tags: tags || [],

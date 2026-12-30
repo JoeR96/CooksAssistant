@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import { ArrowBack, Edit, FiberManualRecord, PlayArrow, YouTube } from "@mui/icons-material";
 import { Recipe } from "@/lib/db/types";
+import { courseSuffix } from "@/lib/courses";
 import { mealTypeInfo } from "@/lib/meal-types";
 import { AddToPlanButton } from "./add-to-plan-button";
 import { DeleteRecipeButton } from "./delete-recipe-button";
@@ -81,7 +82,7 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
               )}
             </Stack>
             <Typography sx={{ mt: 2, color: '#e6e4da' }}>
-              {meal.label} · {recipe.ingredients.length} ingredient{recipe.ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
+              {meal.label}{courseSuffix(recipe.course)} · {recipe.ingredients.length} ingredient{recipe.ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
             </Typography>
             {recipe.description && (
               <Typography sx={{ mt: 1.5, maxWidth: 640 }}>{recipe.description}</Typography>

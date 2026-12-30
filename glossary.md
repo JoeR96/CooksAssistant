@@ -9,6 +9,7 @@ The codebase is organised around three bounded contexts: **Recipes** (the templa
 | Recipe | A meal description (template): ingredients (string array), steps, meal type, tags, optional image, and a `createdBy` user id. Lives in `recipes`. The aggregate root of the Recipes context. |
 | Recipe Note | A user-authored annotation attached to a Recipe with optional photo, stored in `recipe_notes`. |
 | Meal Type | Enum classifying a Recipe (or PlannedMeal slot) as `breakfast`, `lunch`, `dinner`, `snack`, or `other`. Shared across the Recipes and Meal Planning contexts. |
+| Course | What part of a meal a Recipe makes: `meal` (complete by itself, the default), `main` (needs a side) or `side`. Separate from Meal Type. A main and the sides planned in the same day and slot go together; nothing else links them. |
 | Meal Plan | A user-owned period of planning (e.g. "Week of May 6") with start/end dates. The aggregate root of the Meal Planning context; stored in `meal_plans`. |
 | Planned Meal | A scheduled instance of a Recipe within a Meal Plan: a date, meal-type slot, serving count, status, optional notes. Stored in `planned_meals`. Conceptually distinct from a Recipe — a Recipe is the template; a Planned Meal is the *act* of planning to cook it on a given day. |
 | Planned Meal Status | The state of a Planned Meal: `planned` → `cooked` → `skipped`. Tracks user follow-through. |
