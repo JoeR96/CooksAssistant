@@ -9,7 +9,7 @@ A Shopping List is **derived from a Meal Plan**, not built ingredient-by-ingredi
 1. Any change to a Planned Meal calls `syncShoppingListAfterPlanChange` in `lib/services/shopping-list-generator.ts`. So does editing a Recipe, through `refreshCurrentShoppingList`.
 2. The generator adds up the Recipe Ingredients of meals still `planned` (cooked and skipped meals need nothing), giving each catalogue Ingredient one item.
 3. `syncPlannedItems` adds and removes only what differs, so ticks survive, unless more is now needed than was bought. Items the user typed in (`from_plan = false`) are never touched.
-4. A change to another week does not take over the list until the current plan has ended. "Shop for this week" (`POST /api/shopping-list/generate`) switches on purpose, which clears old planned items and anything ticked.
+4. Starting a plan, or changing its days, points the list at it (`PUT /api/meal-plans/current`). Moving to a new plan clears old planned items and anything ticked. Only meals from today to the plan's end count.
 
 A user has one current Shopping List at a time (the most recently updated). The `getCurrent` query returns it; ad-hoc item additions create one on demand if none exists.
 

@@ -170,8 +170,8 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
       {items.length === 0 && (
         <Card sx={{ p: 4, textAlign: "center" }}>
           <Typography component="h2" sx={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.375rem" }}>Nothing to buy yet</Typography>
-          <Typography color="text.secondary" sx={{ mt: 1, mb: 2.5 }}>Build a meal above, or plan your week and its ingredients show up here.</Typography>
-          <Button component={Link} href="/meal-plans" variant="contained" sx={{ minHeight: 44 }}>Plan this week</Button>
+          <Typography color="text.secondary" sx={{ mt: 1, mb: 2.5 }}>Build a meal above, or plan some days and its ingredients show up here.</Typography>
+          <Button component={Link} href="/meal-plans" variant="contained" sx={{ minHeight: 44 }}>Plan meals</Button>
         </Card>
       )}
 

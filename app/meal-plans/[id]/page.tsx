@@ -1,14 +1,6 @@
-import { notFound, redirect } from 'next/navigation';
-import { auth } from '@clerk/nextjs/server';
-import { mealPlanQueries } from '@/lib/db/queries';
+import { redirect } from 'next/navigation';
 
-/** Plans are shown as weeks, so a link to one plan opens the week it starts in. */
-export default async function MealPlanDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { userId } = await auth();
-  if (!userId) redirect('/sign-in');
-
-  const { id } = await params;
-  const plan = await mealPlanQueries.getById(id, userId);
-  if (!plan) notFound();
-  redirect(`/meal-plans?week=${plan.startDate}`);
+/** There is one planner, for the days from today, so old links to a single plan open that. */
+export default function MealPlanDetailPage() {
+  redirect('/meal-plans');
 }

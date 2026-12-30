@@ -23,21 +23,19 @@ export const whenLabel = (moment: Date) =>
 
 export const addDays = (day: string, count: number) => toDay(new Date(parse(day).getTime() + count * DAY_MS));
 
-/** The Monday of the week that holds this day. */
-export const weekStart = (day: string) => addDays(day, -((parse(day).getUTCDay() + 6) % 7));
-
-export const weekDays = (monday: string) => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+/** Every day from one to another, including both. */
+export const daysBetween = (from: string, to: string) =>
+  Array.from({ length: Math.max(0, Math.round((parse(to).getTime() - parse(from).getTime()) / DAY_MS) + 1) }, (_, i) => addDays(from, i));
 
 export const weekdayName = (day: string) => show(day, { weekday: "long" });
 
 /** "Monday 28" */
 export const dayLabel = (day: string) => `${weekdayName(day)} ${show(day, { day: "numeric" })}`;
 
-/** "28 December to 3 January" */
-export const weekLabel = (monday: string) => {
-  const sunday = addDays(monday, 6);
-  const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7);
-  return `${show(monday, sameMonth ? { day: "numeric" } : { day: "numeric", month: "long" })} to ${show(sunday, { day: "numeric", month: "long" })}`;
+/** "28 December to 3 January", or "28 December" for one day */
+export const rangeLabel = (from: string, to: string) => {
+  const last = show(to, { day: "numeric", month: "long" });
+  if (from === to) return last;
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  return `${show(from, sameMonth ? { day: "numeric" } : { day: "numeric", month: "long" })} to ${last}`;
 };
-
-export const weekPlanName = (monday: string) => `Week of ${show(monday, { day: "numeric", month: "long" })}`;

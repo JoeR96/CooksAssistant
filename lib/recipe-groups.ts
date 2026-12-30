@@ -10,7 +10,7 @@ export interface RecipeGroup {
 
 /**
  * How the recipe list is filtered. A recipe can be in several: a yoghurt bowl is both Breakfast and Sweet.
- * These are only views of a recipe's own fields. The week plan still uses Meal Types.
+ * These are only views of a recipe's own fields. The plan still uses Meal Types.
  */
 const MAIN_GROUPS: RecipeGroup[] = [
   { value: "breakfast", label: "Breakfast", has: ({ mealType }) => mealType === "breakfast" },
