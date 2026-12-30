@@ -44,16 +44,19 @@ See `glossary.md` for terms. The codebase is organised around three contexts tha
 
 ## Hosting
 
-The app runs on the VPS at `cooks-assistant.enjoeneer.dev`, in the same way as Wardrobe: `deploy/docker-compose.yml` starts the app, its own Postgres and a nightly backup, and Dokploy's Traefik serves it.
+The app runs on the VPS at `cooks-assistant.enjoeneer.dev`. Dokploy runs `deploy/docker-compose.yml`: the app, its own Postgres and a nightly backup.
+
+**To deploy, merge to `main`.** GitHub Actions builds and tests the image, pushes it to GitHub's registry, tells Dokploy to deploy it, and then waits until the site reports the new commit. If the site doesn't, the run fails.
+
+**To go back,** set `COOKS_TAG=<older commit's full hash>` under Environment in Dokploy and press Deploy. Remove it to follow `main` again. This doesn't undo database changes.
 
 **First time**
 
-1. Copy `deploy/.env.example` to `deploy/.env` and fill it in.
-2. Run `scripts/deploy.sh`.
-3. Copy the recipes and notes over from the Vercel database: `scripts/import-old-data.sh`
-
-**Every deploy after that:** merge to `main`, wait for **ci** to pass, then run `scripts/deploy.sh`. To go back, run `scripts/deploy.sh <older commit>`. CI keeps each image for 7 days.
+1. On the server: `for v in db uploads backups; do docker volume create cooks-assistant_$v; done`
+2. In Dokploy, create a Compose service. Provider: Git, `https://github.com/JoeR96/CooksAssistant.git`, branch `main`, compose path `./deploy/docker-compose.yml`. Don't pick the GitHub provider, because it would deploy on every push, before the image is built.
+3. Paste the values from `deploy/.env.example` under Environment. Add no domain, because the compose file already has it.
+4. Copy the webhook URL from the Deployments tab into a GitHub Actions secret named `DOKPLOY_WEBHOOK`.
 
 **Database changes** are applied when the app starts. After editing `lib/db/schema.ts`, run `npm run db:generate` and commit the new file in `drizzle/`.
 
-**Backups** run at 03:30 UTC into a Docker volume on the same server, so they don't protect against losing the server. `scripts/restore.sh` lists them, and `scripts/restore.sh <name>` restores one.
+**Backups** run at 03:30 UTC into a Docker volume on the same server, so they don't protect against losing the server. `scripts/restore.sh` lists them, and `scripts/restore.sh <name>` restores one. It needs a Docker context for the server.
