@@ -66,7 +66,7 @@ export async function refreshCurrentShoppingList(userId: string): Promise<void> 
   if (list?.mealPlanId) await shopForMealPlan(list.mealPlanId, userId);
 }
 
-export interface ShoppingItemView extends Pick<ShoppingListItem, 'id' | 'name' | 'checked' | 'fromPlan'> {
+export interface ShoppingItemView extends Pick<ShoppingListItem, 'id' | 'name' | 'quantity' | 'checked' | 'fromPlan' | 'builtFor'> {
   recipes: string[];
 }
 
@@ -85,11 +85,13 @@ export async function getShoppingView(userId: string): Promise<ShoppingView> {
 
   return {
     planName: plan?.name ?? null,
-    items: list.items.map(({ id, name, checked, fromPlan }) => ({
+    items: list.items.map(({ id, name, quantity, checked, fromPlan, builtFor }) => ({
       id,
       name,
+      quantity,
       checked,
       fromPlan,
+      builtFor,
       recipes: fromPlan ? [...(ingredients?.get(name.toLowerCase())?.recipes.values() ?? [])] : [],
     })),
   };

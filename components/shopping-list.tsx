@@ -3,13 +3,14 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { Box, Button, Card, Checkbox, Container, IconButton, LinearProgress, Stack, TextField, Typography } from "@mui/material";
-import { Close } from "@mui/icons-material";
+import { Close, RestaurantMenu } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
 import { shoppingListText } from "@/lib/shopping/export";
 import { ShoppingListExport } from "./shopping-list-export";
 import type { ShoppingListItem } from "@/lib/db/types";
 import type { ShoppingItemView } from "@/lib/services/shopping-list-generator";
 import { AISLE_ORDER, aisleFor } from "@/lib/shopping/aisles";
+import { MealBuilderDialog } from "./meal-builder-dialog";
 import { useToast } from "./toast";
 
 const ADDED = "Added by you";
@@ -19,12 +20,13 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
   const [items, setItems] = useState(initialItems);
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
+  const [building, setBuilding] = useState(false);
 
   useEffect(() => setItems(initialItems), [initialItems]);
 
   const left = items.filter((item) => !item.checked).length;
   const groups = [...AISLE_ORDER, ADDED]
-    .map((aisle) => ({ aisle, items: items.filter((item) => (item.fromPlan ? aisleFor(item.name) : ADDED) === aisle) }))
+    .map((aisle) => ({ aisle, items: items.filter((item) => (item.fromPlan || item.builtFor.length > 0 ? aisleFor(item.name) : ADDED) === aisle) }))
     .filter((group) => group.items.length > 0);
 
   const setChecked = (id: string, checked: boolean) =>
@@ -77,7 +79,7 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
         </Box>
       )}
 
-      <Box component="form" onSubmit={add} sx={{ display: "flex", gap: 1, mb: 3 }}>
+      <Box component="form" onSubmit={add} sx={{ display: "flex", gap: 1, mb: 1.5 }}>
         <TextField
           fullWidth
           size="small"
@@ -89,11 +91,21 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
         />
         <Button type="submit" variant="contained" disabled={adding || !name.trim()} sx={{ height: 44 }}>Add</Button>
       </Box>
+      <Button fullWidth variant="outlined" startIcon={<RestaurantMenu />} onClick={() => setBuilding(true)} sx={{ minHeight: 44, mb: 3 }}>Build a meal</Button>
+      <MealBuilderDialog
+        open={building}
+        onClose={() => setBuilding(false)}
+        onAdded={(meal, list) => {
+          setItems(list);
+          setBuilding(false);
+          addToast({ type: "success", title: `Added ${meal}` });
+        }}
+      />
 
       {items.length === 0 && (
         <Card sx={{ p: 4, textAlign: "center" }}>
           <Typography component="h2" sx={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.375rem" }}>Nothing to buy yet</Typography>
-          <Typography color="text.secondary" sx={{ mt: 1, mb: 2.5 }}>Plan some meals and their ingredients show up here.</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1, mb: 2.5 }}>Build a meal above, or plan your week and its ingredients show up here.</Typography>
           <Button component={Link} href="/meal-plans" variant="contained" sx={{ minHeight: 44 }}>Plan this week</Button>
         </Card>
       )}
@@ -107,9 +119,11 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
                 <Box component="label" sx={{ display: "flex", flex: 1, minWidth: 0, minHeight: 52, alignItems: "center", gap: 0.5, cursor: "pointer" }}>
                   <Checkbox checked={item.checked} onChange={() => toggle(item)} sx={{ ml: -1.25 }} />
                   <Box sx={{ minWidth: 0, py: 0.75, opacity: item.checked ? 0.6 : 1 }}>
-                    <Typography sx={{ textDecoration: item.checked ? "line-through" : "none", overflowWrap: "anywhere" }}>{item.name}</Typography>
-                    {item.recipes.length > 0 && (
-                      <Typography sx={{ fontSize: "0.8125rem", color: "text.secondary" }}>{item.recipes.join(", ")}</Typography>
+                    <Typography sx={{ textDecoration: item.checked ? "line-through" : "none", overflowWrap: "anywhere" }}>
+                      {item.name}{item.quantity && ` (${item.quantity})`}
+                    </Typography>
+                    {[...item.recipes, ...item.builtFor].length > 0 && (
+                      <Typography sx={{ fontSize: "0.8125rem", color: "text.secondary" }}>{[...item.recipes, ...item.builtFor].join(" · ")}</Typography>
                     )}
                   </Box>
                 </Box>

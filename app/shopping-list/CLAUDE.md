@@ -13,6 +13,10 @@ A Shopping List is **derived from a Meal Plan**, not built ingredient-by-ingredi
 
 A user has one current Shopping List at a time (the most recently updated). The `getCurrent` query returns it; ad-hoc item additions create one on demand if none exists.
 
+## Built Meals
+
+"Build a meal" adds ingredients without a Recipe or a Meal Plan. The choices and their per-serving amounts are in `lib/shopping/meal-builder.ts`. `addBuiltMeal` adds to the quantity of an unticked line with the same name instead of repeating it. The items have `from_plan = false`, so plan changes leave them alone, and `built_for` names the meals they are for.
+
 ## Pages
 
 - `app/shopping-list/page.tsx` — current list grouped by aisle. Aisles are guessed from the words in `lib/shopping/aisles.ts`, not stored.
@@ -23,6 +27,7 @@ A user has one current Shopping List at a time (the most recently updated). The 
 - `GET /api/shopping-list` — current list with items (or empty)
 - `POST /api/shopping-list/generate` — `{ mealPlanId }`. Points the current list at this Meal Plan.
 - `POST /api/shopping-list/items` — add an ad-hoc item (`{ name, quantity? }`)
+- `POST /api/shopping-list/meals` — add a Built Meal (`{ meal, items: [{ name, quantity }] }`), returns the list's items
 - `PATCH /api/shopping-list/items/[itemId]` — toggle `checked`, edit `name` / `quantity`
 - `DELETE /api/shopping-list/items/[itemId]`
 
