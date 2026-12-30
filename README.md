@@ -42,6 +42,12 @@ See `glossary.md` for terms. The codebase is organised around three contexts tha
 - **`app/meal-plans/`** + `lib/db/queries.ts:mealPlanQueries` — schedule recipes onto dates
 - **`app/shopping-list/`** + `lib/services/shopping-list-generator.ts` — derived from a Meal Plan
 
+## Recipes from YouTube
+
+Claude can add recipes through a connector at `/mcp`. Each user sets it up once at `/connect`. Then they send Claude a video link, and Claude reads the video, writes the recipe and saves it.
+
+The server gets the title and description from YouTube. What is said and shown in the video comes from Google's Gemini API, which accepts YouTube links, because YouTube blocks servers from reading captions. That needs a free `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey). Without it, Claude only gets the title and description.
+
 ## Hosting
 
 The app runs on the VPS at `cooks-assistant.enjoeneer.dev`. Dokploy runs `deploy/docker-compose.yml`: the app, its own Postgres and a nightly backup.

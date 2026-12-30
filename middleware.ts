@@ -8,6 +8,7 @@ const isProtectedRoute = createRouteMatcher([
   '/meal-plans(.*)',
   '/shopping-list(.*)',
   '/seed',
+  '/connect',
 ]);
 
 // Routes that are completely public (no auth required)
@@ -39,7 +40,8 @@ export default clerkMiddleware(async (auth, request) => {
 
 export const config = {
   matcher: [
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
+    // /mcp checks its own key, which Clerk would take for a broken sign-in.
+    '/((?!_next|mcp$|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
     '/(api|trpc)(.*)',
   ],
 };
