@@ -15,6 +15,13 @@
       "when": 1798557017483,
       "tag": "0001_shopping_item_from_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798635553716,
+      "tag": "0002_shopping_item_built_for",
+      "breakpoints": true
     }
   ]
 }

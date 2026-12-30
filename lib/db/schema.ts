@@ -73,5 +73,7 @@ export const shoppingListItems = pgTable('shopping_list_items', {
   checked: boolean('checked').default(false).notNull(),
   // True when the item came from a Meal Plan, false when the user typed it in.
   fromPlan: boolean('from_plan').default(false).notNull(),
+  // Names of the Built Meals this item is for. Empty when it came from a plan or was typed in.
+  builtFor: json('built_for').$type<string[]>().default([]).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
