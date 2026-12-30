@@ -3,17 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Box, Chip, IconButton, InputAdornment, Stack, TextField } from "@mui/material";
 import { Clear, Search } from "@mui/icons-material";
+import { COURSES } from "@/lib/courses";
 import { MEAL_TYPES } from "@/lib/meal-types";
 
 interface FilterBarProps {
-  onMealTypeChange: (mealType: string) => void;
+  onFilterChange: (filter: string) => void;
   onSearchChange: (search: string) => void;
-  selectedMealType: string;
+  selected: string;
 }
 
-const FILTERS = [{ value: "all", label: "All" }, ...MEAL_TYPES];
+const FILTERS = [{ value: "all", label: "All" }, ...MEAL_TYPES, ...COURSES.filter(({ value }) => value !== "meal").map(({ value, plural }) => ({ value, label: plural }))];
 
-export function FilterBar({ onMealTypeChange, onSearchChange, selectedMealType }: FilterBarProps) {
+export function FilterBar({ onFilterChange, onSearchChange, selected }: FilterBarProps) {
   const [text, setText] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -64,19 +65,19 @@ export function FilterBar({ onMealTypeChange, onSearchChange, selectedMealType }
 
       <Box
         role="group"
-        aria-label="Filter by meal"
+        aria-label="Filter recipes"
         sx={{ display: "flex", gap: 1, overflowX: "auto", mx: -2, px: 2, scrollbarWidth: "none" }}
       >
         {FILTERS.map(({ value, label }) => {
-          const selected = selectedMealType === value;
+          const isSelected = selected === value;
           return (
             <Chip
               key={value}
               label={label}
-              onClick={() => onMealTypeChange(value)}
-              aria-pressed={selected}
-              variant={selected ? "filled" : "outlined"}
-              color={selected ? "primary" : "default"}
+              onClick={() => onFilterChange(value)}
+              aria-pressed={isSelected}
+              variant={isSelected ? "filled" : "outlined"}
+              color={isSelected ? "primary" : "default"}
               sx={{ flex: "none", height: 44, px: 0.5, borderRadius: "22px", fontSize: "0.9375rem", fontWeight: 500 }}
             />
           );

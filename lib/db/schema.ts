@@ -2,6 +2,7 @@ import { pgTable, uuid, varchar, text, json, timestamp, boolean, pgEnum, integer
 
 // Enums
 export const mealTypeEnum = pgEnum('meal_type', ['breakfast', 'lunch', 'dinner', 'snack', 'other']);
+export const courseEnum = pgEnum('course', ['meal', 'main', 'side']);
 export const plannedMealStatusEnum = pgEnum('planned_meal_status', ['planned', 'cooked', 'skipped']);
 
 // === Recipes context ===
@@ -11,6 +12,8 @@ export const recipes = pgTable('recipes', {
   title: varchar('title', { length: 255 }).notNull(),
   description: text('description'),
   mealType: mealTypeEnum('meal_type').notNull(),
+  // A meal is complete by itself, a main needs a side, and a side goes with a main.
+  course: courseEnum('course').notNull().default('meal'),
   ingredients: json('ingredients').$type<string[]>().notNull(),
   steps: text('steps').notNull(),
   tags: json('tags').$type<string[]>().default([]),

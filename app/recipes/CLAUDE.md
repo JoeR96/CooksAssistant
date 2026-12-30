@@ -11,13 +11,13 @@ The template library. CRUD over the `recipes` table plus per-recipe notes. Recip
 
 ## Data
 
-- **`recipes`** — `title`, `description`, `mealType` (enum), `ingredients` (json string array), `steps` (text), `tags` (json string array), `imageUrl`, `sourceUrl` (the video it was imported from), `createdBy`, timestamps.
+- **`recipes`** — `title`, `description`, `mealType` (enum), `course` (enum: meal, main or side), `ingredients` (json string array), `steps` (text), `tags` (json string array), `imageUrl`, `sourceUrl` (the video it was imported from), `createdBy`, timestamps.
 - **`recipe_notes`** — `text`, `imageUrl`, FK `recipeId`, `userId`, timestamps.
 - See `lib/db/schema.ts` for column definitions.
 
 ## API
 
-- `GET /api/recipes` — public list (`?mealType=` and `?search=` combine; search covers title, description, tags and ingredients)
+- `GET /api/recipes` — public list (`?mealType=`, `?course=` and `?search=` combine; search covers title, description, tags and ingredients)
 - `POST /api/recipes` — create (auth required)
 - `GET /api/recipes/[id]` — public detail
 - `PATCH/DELETE /api/recipes/[id]` — owner-only

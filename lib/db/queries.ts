@@ -7,7 +7,7 @@ import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingL
 import {
   Recipe, NewRecipe,
   RecipeNote, NewRecipeNote,
-  MealType,
+  MealType, Course,
   MealPlan, NewMealPlan, MealPlanWithMeals, PlannedMealWithTitle,
   PlannedMeal, NewPlannedMeal, PlannedMealStatus,
   ShoppingList, NewShoppingList, ShoppingListWithItems,
@@ -29,14 +29,15 @@ export const recipeQueries = {
     return db.select().from(recipes).orderBy(desc(recipes.createdAt));
   },
 
-  /** Filters by meal type and search term together. Leave out `userId` to search everyone's recipes. */
-  async find({ userId, mealType, term }: { userId?: string; mealType?: MealType; term?: string }): Promise<Recipe[]> {
+  /** Filters by meal type, course and search term together. Leave out `userId` to search everyone's recipes. */
+  async find({ userId, mealType, course, term }: { userId?: string; mealType?: MealType; course?: Course; term?: string }): Promise<Recipe[]> {
     const pattern = `%${term}%`;
     return db.select()
       .from(recipes)
       .where(and(
         userId ? eq(recipes.createdBy, userId) : undefined,
         mealType ? eq(recipes.mealType, mealType) : undefined,
+        course ? eq(recipes.course, course) : undefined,
         term
           ? or(
               ilike(recipes.title, pattern),
@@ -189,28 +190,32 @@ export const mealPlanQueries = {
 };
 
 export const plannedMealQueries = {
-  /** Every meal the user has planned from one day to another, whichever Meal Plan holds it. */
+  /** Every meal the user has planned from one day to another, whichever Meal Plan holds it. Sides come last in their slot. */
   async listBetween(userId: string, startDate: string, endDate: string): Promise<PlannedMealWithTitle[]> {
-    const rows = await db.select({ meal: plannedMeals, title: recipes.title })
+    const rows = await db.select({ meal: plannedMeals, title: recipes.title, course: recipes.course })
       .from(plannedMeals)
       .innerJoin(mealPlans, eq(plannedMeals.mealPlanId, mealPlans.id))
       .innerJoin(recipes, eq(plannedMeals.recipeId, recipes.id))
       .where(and(eq(mealPlans.userId, userId), gte(plannedMeals.scheduledDate, startDate), lte(plannedMeals.scheduledDate, endDate)))
-      .orderBy(asc(plannedMeals.scheduledDate), asc(plannedMeals.mealType), asc(plannedMeals.createdAt));
-    return rows.map(({ meal, title }) => ({ ...meal, title }));
+      .orderBy(asc(plannedMeals.scheduledDate), asc(plannedMeals.mealType), asc(recipes.course), asc(plannedMeals.createdAt));
+    return rows.map(({ meal, title, course }) => ({ ...meal, title, course }));
   },
 
   async addMeal(planId: string, userId: string, meal: Omit<NewPlannedMeal, 'mealPlanId'>): Promise<PlannedMeal | null> {
+    return (await this.addMeals(planId, userId, [meal]))?.[0] ?? null;
+  },
+
+  /** Adds them all or none, such as a main with its sides. Null if the plan isn't the user's. */
+  async addMeals(planId: string, userId: string, meals: Omit<NewPlannedMeal, 'mealPlanId'>[]): Promise<PlannedMeal[] | null> {
     // Verify plan ownership
     const plan = await db.select().from(mealPlans)
       .where(and(eq(mealPlans.id, planId), eq(mealPlans.userId, userId)))
       .limit(1);
     if (!plan[0]) return null;
 
-    const result = await db.insert(plannedMeals)
-      .values({ ...meal, mealPlanId: planId })
+    return db.insert(plannedMeals)
+      .values(meals.map((meal) => ({ ...meal, mealPlanId: planId })))
       .returning();
-    return result[0];
   },
 
   async update(id: string, userId: string, updates: Partial<Pick<PlannedMeal, 'status' | 'servings' | 'notes' | 'scheduledDate' | 'mealType'>>): Promise<PlannedMeal | null> {

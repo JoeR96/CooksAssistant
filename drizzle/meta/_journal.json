@@ -29,6 +29,13 @@
       "when": 1798637454599,
       "tag": "0003_recipe_source_and_connector_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798642737178,
+      "tag": "0004_recipe_course",
+      "breakpoints": true
     }
   ]
 }

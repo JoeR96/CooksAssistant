@@ -7,7 +7,8 @@ import { Box, Button, ButtonBase, Container, IconButton, Stack, Typography } fro
 import { Add, ChevronLeft, ChevronRight, Close } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
 import { addDays, dayLabel, weekDays, weekdayName } from "@/lib/dates";
-import type { MealType, PlannedMealWithTitle } from "@/lib/db/types";
+import { courseInfo } from "@/lib/courses";
+import type { Course, MealType, PlannedMealWithTitle } from "@/lib/db/types";
 import { MEAL_TYPES, mealTypeInfo } from "@/lib/meal-types";
 import { AddMealDialog } from "./add-meal-dialog";
 import { useToast } from "./toast";
@@ -26,7 +27,7 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
   const router = useRouter();
   const { addToast } = useToast();
   const [, startTransition] = useTransition();
-  const [target, setTarget] = useState<{ day: string; mealType: MealType } | null>(null);
+  const [target, setTarget] = useState<{ day: string; mealType: MealType; course?: Course } | null>(null);
   const [removed, setRemoved] = useState<string[]>([]);
 
   const shown = meals.filter((meal) => !removed.includes(meal.id));
@@ -71,21 +72,36 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
     }
   };
 
+  const inSlot = (meal: PlannedMealWithTitle, course: Course) =>
+    shown.some((other) => other.course === course && other.scheduledDate === meal.scheduledDate && other.mealType === meal.mealType);
+
   const mealCard = (meal: PlannedMealWithTitle, showSlot: boolean) => (
-    <Box
-      key={meal.id}
-      sx={{ display: "flex", alignItems: "center", minWidth: 0, borderRadius: "12px", bgcolor: mealTypeInfo(meal.mealType).tint, color: "#fff", opacity: meal.status === "planned" ? 1 : 0.65 }}
-    >
-      <Box component={Link} href={`/recipes/${meal.recipeId}`} sx={{ flex: 1, minWidth: 0, py: 1.25, pl: 1.5, color: "inherit", textDecoration: "none" }}>
-        <Typography sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere", fontSize: { md: "0.875rem" } }}>{meal.title}</Typography>
-        <Typography sx={{ fontSize: "0.8125rem", color: "#e6e4da" }}>
-          {showSlot && `${mealTypeInfo(meal.mealType).label} · `}
-          {meal.status === "planned" ? `Serves ${meal.servings}` : meal.status === "cooked" ? "Cooked" : "Skipped"}
-        </Typography>
+    <Box key={meal.id} sx={{ pl: meal.course === "side" && inSlot(meal, "main") ? 2 : 0 }}>
+      <Box
+        sx={{ display: "flex", alignItems: "center", minWidth: 0, borderRadius: "12px", bgcolor: mealTypeInfo(meal.mealType).tint, color: "#fff", opacity: meal.status === "planned" ? 1 : 0.65 }}
+      >
+        <Box component={Link} href={`/recipes/${meal.recipeId}`} sx={{ flex: 1, minWidth: 0, py: 1.25, pl: 1.5, color: "inherit", textDecoration: "none" }}>
+          <Typography sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere", fontSize: { md: "0.875rem" } }}>{meal.title}</Typography>
+          <Typography sx={{ fontSize: "0.8125rem", color: "#e6e4da" }}>
+            {showSlot && `${mealTypeInfo(meal.mealType).label} · `}
+            {meal.course !== "meal" && `${courseInfo(meal.course).label} · `}
+            {meal.status === "planned" ? `Serves ${meal.servings}` : meal.status === "cooked" ? "Cooked" : "Skipped"}
+          </Typography>
+        </Box>
+        <IconButton aria-label={`Remove ${meal.title}`} onClick={() => remove(meal)} sx={{ color: "inherit", width: { xs: 44, md: 32 }, height: 44, borderRadius: "10px" }}>
+          <Close fontSize="small" />
+        </IconButton>
       </Box>
-      <IconButton aria-label={`Remove ${meal.title}`} onClick={() => remove(meal)} sx={{ color: "inherit", width: { xs: 44, md: 32 }, height: 44, borderRadius: "10px" }}>
-        <Close fontSize="small" />
-      </IconButton>
+      {meal.course === "main" && meal.status === "planned" && !inSlot(meal, "side") && (
+        <Button
+          startIcon={<Add />}
+          aria-label={`Add a side to ${meal.title}`}
+          onClick={() => setTarget({ day: meal.scheduledDate, mealType: meal.mealType, course: "side" })}
+          sx={{ minHeight: 44 }}
+        >
+          Add a side
+        </Button>
+      )}
     </Box>
   );
 

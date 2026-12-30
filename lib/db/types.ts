@@ -10,6 +10,8 @@ export type NewRecipeNote = InferInsertModel<typeof recipeNotes>;
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'other';
 
+export type Course = Recipe['course'];
+
 export interface RecipeWithNotes extends Recipe {
   notes: RecipeNote[];
 }
@@ -27,7 +29,7 @@ export interface MealPlanWithMeals extends MealPlan {
   meals: (PlannedMeal & { recipe: Pick<Recipe, 'id' | 'title' | 'imageUrl' | 'ingredients'> })[];
 }
 
-export type PlannedMealWithTitle = PlannedMeal & { title: string };
+export type PlannedMealWithTitle = PlannedMeal & Pick<Recipe, 'title' | 'course'>;
 
 // Shopping List context
 export type ShoppingList = InferSelectModel<typeof shoppingLists>;
