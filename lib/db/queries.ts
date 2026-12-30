@@ -1,4 +1,5 @@
 import { eq, and, or, desc, ilike, asc, sql, inArray, gte, lte } from 'drizzle-orm';
+import { addQuantities } from '@/lib/shopping/quantities';
 import { db } from './index';
 import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems } from './schema';
 import {
@@ -324,6 +325,44 @@ export const shoppingListQueries = {
       .values({ ...item, shoppingListId: listId })
       .returning();
     return result[0];
+  },
+
+  /**
+   * Adds a Built Meal's ingredients, creating the list if there is none. One that is already waiting to be
+   * bought gets the extra quantity instead of a second line. Planned items stay separate, because
+   * `syncPlannedItems` rewrites them.
+   */
+  async addBuiltMeal(userId: string, meal: string, items: { name: string; quantity: string | null }[]): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shopping-list:${userId}`}))`);
+      const current = await tx.select().from(shoppingLists)
+        .where(eq(shoppingLists.userId, userId))
+        .orderBy(desc(shoppingLists.updatedAt))
+        .limit(1);
+      const list = current[0]
+        ?? (await tx.insert(shoppingLists).values({ userId, mealPlanId: null, name: 'Shopping List' }).returning())[0];
+
+      const waiting = await tx.select().from(shoppingListItems)
+        .where(and(
+          eq(shoppingListItems.shoppingListId, list.id),
+          eq(shoppingListItems.fromPlan, false),
+          eq(shoppingListItems.checked, false),
+        ));
+
+      for (const item of items) {
+        const same = waiting.find((other) => other.name.toLowerCase() === item.name.toLowerCase());
+        if (same) {
+          await tx.update(shoppingListItems)
+            .set({
+              quantity: addQuantities(same.quantity, item.quantity)?.slice(0, 100) ?? null,
+              builtFor: [...new Set([...same.builtFor, meal])],
+            })
+            .where(eq(shoppingListItems.id, same.id));
+        } else {
+          await tx.insert(shoppingListItems).values({ ...item, shoppingListId: list.id, builtFor: [meal] });
+        }
+      }
+    });
   },
 
   async updateItem(itemId: string, userId: string, updates: Partial<Pick<ShoppingListItem, 'name' | 'quantity' | 'checked'>>): Promise<ShoppingListItem | null> {
