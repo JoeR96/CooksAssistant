@@ -3,7 +3,7 @@
 import { UserButton } from "@clerk/nextjs";
 import { useUserSession } from "@/lib/auth/hooks";
 import { Button, Skeleton } from "@mui/material";
-import { Login } from "@mui/icons-material";
+import { AutoAwesome, Login } from "@mui/icons-material";
 import Link from "next/link";
 
 export function UserProfile() {
@@ -43,6 +43,10 @@ export function UserProfile() {
         }
       }}
       afterSignOutUrl="/"
-    />
+    >
+      <UserButton.MenuItems>
+        <UserButton.Link label="Connect Claude" href="/connect" labelIcon={<AutoAwesome sx={{ fontSize: 16 }} />} />
+      </UserButton.MenuItems>
+    </UserButton>
   );
 }

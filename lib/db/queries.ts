@@ -3,7 +3,7 @@ import { correctSpelling } from '@/lib/ingredients';
 import { readItem } from '@/lib/shopping/lines';
 import { addQuantities, needsMore } from '@/lib/shopping/quantities';
 import { db } from './index';
-import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems } from './schema';
+import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems, connectorKeys } from './schema';
 import {
   Recipe, NewRecipe,
   RecipeNote, NewRecipeNote,
@@ -416,5 +416,27 @@ export const shoppingListQueries = {
 
     const result = await db.delete(shoppingListItems).where(eq(shoppingListItems.id, itemId)).returning();
     return result.length > 0;
+  },
+};
+
+// === Claude connector ===
+
+export const connectorKeyQueries = {
+  async createdAt(userId: string): Promise<Date | null> {
+    const result = await db.select({ createdAt: connectorKeys.createdAt })
+      .from(connectorKeys).where(eq(connectorKeys.userId, userId)).limit(1);
+    return result[0]?.createdAt ?? null;
+  },
+
+  /** Replaces the user's key, so the old one stops working. */
+  async set(userId: string, keyHash: string): Promise<void> {
+    await db.insert(connectorKeys).values({ userId, keyHash })
+      .onConflictDoUpdate({ target: connectorKeys.userId, set: { keyHash, createdAt: new Date() } });
+  },
+
+  async findUserId(keyHash: string): Promise<string | null> {
+    const result = await db.select({ userId: connectorKeys.userId })
+      .from(connectorKeys).where(eq(connectorKeys.keyHash, keyHash)).limit(1);
+    return result[0]?.userId ?? null;
   },
 };

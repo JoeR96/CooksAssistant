@@ -17,7 +17,7 @@ import {
   ListItemText,
   IconButton,
 } from "@mui/material";
-import { ArrowBack, Edit, FiberManualRecord, PlayArrow } from "@mui/icons-material";
+import { ArrowBack, Edit, FiberManualRecord, PlayArrow, YouTube } from "@mui/icons-material";
 import { Recipe } from "@/lib/db/types";
 import { mealTypeInfo } from "@/lib/meal-types";
 import { AddToPlanButton } from "./add-to-plan-button";
@@ -99,6 +99,11 @@ export function RecipeDetailClient({ recipe, userId }: RecipeDetailClientProps) 
                 </Button>
               )}
               {userId && <AddToPlanButton recipe={recipe} />}
+              {recipe.sourceUrl && (
+                <Button href={recipe.sourceUrl} target="_blank" rel="noopener" startIcon={<YouTube />} sx={{ minHeight: 48, px: 2, color: '#fff' }}>
+                  Watch the video
+                </Button>
+              )}
             </Stack>
           </Box>
         </Box>

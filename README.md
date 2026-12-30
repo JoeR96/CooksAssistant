@@ -42,6 +42,12 @@ See `glossary.md` for terms. The codebase is organised around three contexts tha
 - **`app/meal-plans/`** + `lib/db/queries.ts:mealPlanQueries` — schedule recipes onto dates
 - **`app/shopping-list/`** + `lib/services/shopping-list-generator.ts` — derived from a Meal Plan
 
+## Recipes from YouTube
+
+Claude can add recipes through a connector at `/mcp`. Each user sets it up once at `/connect`. Then they send Claude a video link, and Claude reads the video, writes the recipe and saves it.
+
+The server only gets the title and description, because YouTube blocks it from reading transcripts. The method is often only spoken, so Claude reads the transcript itself if it has a browser, or asks the user to paste it. Claude can't watch the footage, so a video with neither a written recipe nor a transcript can't be imported.
+
 ## Hosting
 
 The app runs on the VPS at `cooks-assistant.enjoeneer.dev`. Dokploy runs `deploy/docker-compose.yml`: the app, its own Postgres and a nightly backup.

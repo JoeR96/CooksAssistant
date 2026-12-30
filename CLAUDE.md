@@ -52,6 +52,7 @@ Other directories:
 - **`components/`** — Flat structure. UI primitives live in `components/ui/`; feature components are prefixed by context (`recipe-*`).
 - **`lib/db/`** — `schema.ts` (Drizzle tables + enums), `queries.ts` (data access), `types.ts` (inferred types), `index.ts` (db client).
 - **`lib/services/`** — Cross-aggregate services (e.g. shopping-list generation, which reads the Meal Planning context and writes to the Shopping List context).
+- **`lib/connector/`** + `app/mcp/` — Claude's connector (MCP): tools to read a YouTube video and to find, add and change recipes. It signs in with a per-user key made at `/connect`, not Clerk, so `middleware.ts` skips `/mcp`. See README, Recipes from YouTube.
 - **`lib/ingredients/`** — Works out which ingredient a line of text means, from one catalogue of names. Used by every context, so add new names or spellings there.
 - **`lib/auth/`** — Clerk wrappers: `session.ts` (server), `hooks.ts` + `user-context.tsx` (client), `utils.ts`.
 - **`lib/theme/`** — MUI theme + colour palette.

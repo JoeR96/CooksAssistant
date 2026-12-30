@@ -15,6 +15,8 @@ export const recipes = pgTable('recipes', {
   steps: text('steps').notNull(),
   tags: json('tags').$type<string[]>().default([]),
   imageUrl: varchar('image_url', { length: 500 }),
+  // Where the recipe was imported from, such as a YouTube video.
+  sourceUrl: varchar('source_url', { length: 500 }),
   createdBy: varchar('created_by', { length: 255 }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -75,5 +77,14 @@ export const shoppingListItems = pgTable('shopping_list_items', {
   fromPlan: boolean('from_plan').default(false).notNull(),
   // Names of the Built Meals this item is for. Empty when it came from a plan or was typed in.
   builtFor: json('built_for').$type<string[]>().default([]).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// === Claude connector ===
+
+/** The key Claude sends to /mcp. One per user, and only its hash is stored. */
+export const connectorKeys = pgTable('connector_keys', {
+  userId: varchar('user_id', { length: 255 }).primaryKey(),
+  keyHash: varchar('key_hash', { length: 64 }).notNull().unique(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
