@@ -4,19 +4,20 @@ The bounded context that schedules Recipes onto specific dates. Owns `meal_plans
 
 ## Aggregate model
 
-A **Meal Plan** is a period (e.g. "Week of May 6") with start/end dates. It contains zero or more **Planned Meals**, each pointing at a Recipe with a date, a meal-type slot, a serving count, and a status (`planned` → `cooked` → `skipped`).
+A **Meal Plan** is a period (some number of days from the day it was made, such as 5) with start/end dates. It contains zero or more **Planned Meals**, each pointing at a Recipe with a date, a meal-type slot, a serving count, and a status (`planned` → `cooked` → `skipped`).
 
 Mutations to `planned_meals` always verify ownership by joining through `meal_plans.user_id`. The Planned Meal is never accessed standalone — it lives inside the Meal Plan aggregate.
 
 ## Pages
 
-- `app/meal-plans/page.tsx` — the week planner. `?week=YYYY-MM-DD` picks the Monday-to-Sunday week holding that day. It shows every Planned Meal in those dates, whichever plan holds it.
-- `app/meal-plans/[id]/page.tsx` — redirects to the week the plan starts in
+- `app/meal-plans/page.tsx` — the planner. It asks how many days to plan, counting from today, then shows every slot of those days. All slots are optional. Meals after the plan's end show under Later.
+- `app/meal-plans/[id]/page.tsx` — redirects to the planner
 
 ## API
 
-- `GET /api/meal-plans/meals?from=&to=` — every Planned Meal between two days. "Add to plan" on a recipe uses it to show what each slot already holds.
-- `POST /api/meal-plans/meals` — plan a Recipe for a day (`{ recipeId, scheduledDate, mealType, servings?, quickSides?, sideRecipeIds? }`), creating that week's Meal Plan if needed. This is what the screens use.
+- `GET /api/meal-plans/current` — the days left in the plan that includes today, and their meals
+- `PUT /api/meal-plans/current` — `{ days }`. Starts a plan of that many days from today, or changes where the current one ends. Meals on those days in other plans move into it, and none are removed.
+- `POST /api/meal-plans/meals` — plan a Recipe in one or more slots (`{ recipeId, slots: [{ day, mealType }], servings?, quickSides?, sideRecipeIds? }`), extending the current plan if needed. This is what the screens use.
 - `GET /api/meal-plans` — list user's plans
 - `POST /api/meal-plans` — create a plan (`{ name, startDate, endDate }`)
 - `GET /api/meal-plans/[id]` — plan with planned meals (joined to recipe summaries)

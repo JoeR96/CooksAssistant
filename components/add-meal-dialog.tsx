@@ -20,11 +20,12 @@ import {
 import { ArrowBack, Close, Search } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
 import { weekdayName } from "@/lib/dates";
-import { COURSES, courseSuffix } from "@/lib/courses";
-import type { Course, MealType, PlannedMealWithTitle, Recipe } from "@/lib/db/types";
+import { courseSuffix } from "@/lib/courses";
+import type { MealType, PlannedMealWithTitle, Recipe } from "@/lib/db/types";
 import { mealTypeInfo } from "@/lib/meal-types";
-import { MealTypeToggle, ServingsStepper, Toggle } from "./meal-slot-fields";
-import { NONE_CHOSEN, NO_SIDES, SidePicker, type ChosenSides } from "./side-picker";
+import { suitsSlot } from "@/lib/meal-slots";
+import { ServingsStepper } from "./meal-slot-fields";
+import { NONE_CHOSEN, SidePicker, type ChosenSides } from "./side-picker";
 
 interface AddMealDialogProps {
   /** The day and slot to fill, or null when closed. `sidesFor` goes straight to choosing that main's sides. */
@@ -32,11 +33,6 @@ interface AddMealDialogProps {
   onClose: () => void;
   onAdded: (message: string) => void;
 }
-
-const SHOW: { value: Course | "all"; label: string }[] = [
-  { value: "all", label: "All" },
-  ...COURSES.map(({ value, plural }) => ({ value, label: plural })),
-];
 
 export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) {
   const isMobile = useMediaQuery(useTheme().breakpoints.down("sm"));
@@ -46,7 +42,6 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
   const [servings, setServings] = useState(2);
   const [term, setTerm] = useState("");
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
-  const [show, setShow] = useState<Course | "all">("all");
   // The main just picked, while its sides are being chosen.
   const [main, setMain] = useState<Pick<Recipe, "id" | "title"> | null>(null);
   // Set when that main is already on the plan.
@@ -60,7 +55,6 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
     setDay(target.day);
     setMealType(target.mealType);
     setTerm("");
-    setShow("all");
     const { sidesFor } = target;
     setPlanned(sidesFor ?? null);
     setMain(sidesFor ? { id: sidesFor.recipeId, title: sidesFor.title } : null);
@@ -79,9 +73,8 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
 
   const words = term.trim().toLowerCase();
   const matches = (recipes ?? [])
-    .filter((recipe) => show === "all" || recipe.course === show)
     .filter((recipe) => !words || [recipe.title, ...(recipe.tags ?? []), ...recipe.ingredients].some((text) => text.toLowerCase().includes(words)))
-    .sort((a, b) => Number(b.mealType === mealType) - Number(a.mealType === mealType));
+    .sort((a, b) => Number(suitsSlot(b, mealType)) - Number(suitsSlot(a, mealType)));
 
   const pick = (recipe: Recipe) => {
     if (recipe.course !== "main") return add(recipe);
@@ -95,8 +88,8 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
     setSaving(true);
     setError("");
     try {
-      await sendJson("/api/meal-plans/meals", "POST", { recipeId: recipe.id, scheduledDate: day, mealType, servings, sideRecipeIds: chosen.recipes, quickSides: chosen.quick });
-      onAdded(`${recipe.title} added to ${weekdayName(day)}`);
+      await sendJson("/api/meal-plans/meals", "POST", { recipeId: recipe.id, slots: [{ day, mealType }], servings, sideRecipeIds: chosen.recipes, quickSides: chosen.quick });
+      onAdded(`${recipe.title} added to ${weekdayName(day)} ${mealTypeInfo(mealType).label.toLowerCase()}`);
     } catch {
       setError("Couldn't add that meal. Try again.");
     } finally {
@@ -111,7 +104,7 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
     try {
       await sendJson(`/api/meal-plans/${meal.mealPlanId}/meals/${meal.id}`, "PATCH", { quickSides: sides.quick });
       const [recipeId, ...sideRecipeIds] = sides.recipes;
-      if (recipeId) await sendJson("/api/meal-plans/meals", "POST", { recipeId, scheduledDate: day, mealType, servings, sideRecipeIds });
+      if (recipeId) await sendJson("/api/meal-plans/meals", "POST", { recipeId, slots: [{ day, mealType }], servings, sideRecipeIds });
       onAdded(`Sides saved for ${meal.title}`);
     } catch {
       setError("Couldn't save the sides. Try again.");
@@ -127,7 +120,7 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
       <DialogTitle id="add-meal-title" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.5rem" }}>
         <Box sx={{ display: "flex", alignItems: "center", minWidth: 0 }}>
           {main && !planned && <IconButton aria-label="Back to recipes" onClick={() => setMain(null)} sx={{ ml: -1.5, mr: 0.5 }}><ArrowBack /></IconButton>}
-          {main ? "Choose a side" : `Add to ${day && weekdayName(day)}`}
+          {main ? "Choose a side" : `${day && weekdayName(day)} ${mealTypeInfo(mealType).label.toLowerCase()}`}
         </Box>
         <IconButton aria-label="Close" onClick={onClose}><Close /></IconButton>
       </DialogTitle>
@@ -149,8 +142,6 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
       ) : (
         <DialogContent>
           <Stack spacing={2}>
-            <MealTypeToggle value={mealType} onChange={setMealType} />
-            <ServingsStepper value={servings} onChange={setServings} />
             <TextField
               fullWidth
               placeholder="Search your recipes"
@@ -161,7 +152,7 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
                 input: { startAdornment: <InputAdornment position="start"><Search /></InputAdornment> },
               }}
             />
-            <Toggle label="Show" options={SHOW} value={show} onChange={setShow} />
+            <ServingsStepper value={servings} onChange={setServings} />
             {error && <Typography role="alert" color="error">{error}</Typography>}
             <Stack spacing={1} aria-busy={saving} sx={{ opacity: saving ? 0.6 : 1 }}>
               {matches.map((recipe) => (
@@ -179,7 +170,7 @@ export function AddMealDialog({ target, onClose, onAdded }: AddMealDialogProps) 
               ))}
               {recipes && matches.length === 0 && (
                 <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
-                  {words ? `No recipes match "${term.trim()}".` : show === "side" ? NO_SIDES : show !== "all" && recipes.length > 0 ? `You have no ${show}s yet.` : "Add a recipe first, then plan it here."}
+                  {words ? `No recipes match "${term.trim()}".` : "Add a recipe first, then plan it here."}
                 </Typography>
               )}
               {!recipes && !error && <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>Loading recipes…</Typography>}

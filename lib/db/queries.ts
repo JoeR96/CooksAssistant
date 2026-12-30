@@ -337,18 +337,41 @@ export const mealPlanQueries = {
     };
   },
 
-  async findOrCreate(plan: NewMealPlan): Promise<MealPlan> {
+  /** The plan that includes this day. */
+  async getCovering(userId: string, day: string): Promise<MealPlan | null> {
+    const result = await db.select().from(mealPlans)
+      .where(and(eq(mealPlans.userId, userId), lte(mealPlans.startDate, day), gte(mealPlans.endDate, day)))
+      .orderBy(asc(mealPlans.createdAt))
+      .limit(1);
+    return result[0] ?? null;
+  },
+
+  /**
+   * Makes the plan that includes `from` end on `to`, or starts one. Meals the user already has on those
+   * days in other plans move into it, so that one plan, and one shopping list, holds them all. Meals after
+   * `to` are kept.
+   */
+  async setDays(userId: string, from: string, to: string, nameFor: (start: string, end: string) => string): Promise<MealPlan> {
     return db.transaction(async (tx) => {
-      // Two quick taps must not create the same week twice.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`meal-plan:${plan.userId}:${plan.startDate}`}))`);
-      const existing = await tx.select()
-        .from(mealPlans)
-        .where(and(eq(mealPlans.userId, plan.userId), eq(mealPlans.startDate, plan.startDate), eq(mealPlans.endDate, plan.endDate)))
+      // Two quick taps must not start two plans.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`meal-plan:${userId}`}))`);
+      const [existing] = await tx.select().from(mealPlans)
+        .where(and(eq(mealPlans.userId, userId), lte(mealPlans.startDate, from), gte(mealPlans.endDate, from)))
         .orderBy(asc(mealPlans.createdAt))
         .limit(1);
-      if (existing[0]) return existing[0];
-      const created = await tx.insert(mealPlans).values(plan).returning();
-      return created[0];
+      const [plan] = existing
+        ? await tx.update(mealPlans)
+            .set({ endDate: to, name: nameFor(existing.startDate, to), updatedAt: new Date() })
+            .where(eq(mealPlans.id, existing.id))
+            .returning()
+        : await tx.insert(mealPlans).values({ userId, startDate: from, endDate: to, name: nameFor(from, to) }).returning();
+
+      await tx.update(plannedMeals).set({ mealPlanId: plan.id }).where(and(
+        gte(plannedMeals.scheduledDate, from),
+        lte(plannedMeals.scheduledDate, to),
+        inArray(plannedMeals.mealPlanId, tx.select({ id: mealPlans.id }).from(mealPlans).where(eq(mealPlans.userId, userId))),
+      ));
+      return plan;
     });
   },
 

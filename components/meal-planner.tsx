@@ -3,38 +3,40 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Box, Button, ButtonBase, Container, IconButton, Stack, Typography } from "@mui/material";
-import { Add, ChevronLeft, ChevronRight, Close } from "@mui/icons-material";
+import { Box, Button, ButtonBase, Card, Container, IconButton, Stack, Typography } from "@mui/material";
+import { Add, Close } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
-import { addDays, dayLabel, weekDays, weekdayName } from "@/lib/dates";
+import { addDays, dayLabel, daysBetween } from "@/lib/dates";
 import { courseInfo } from "@/lib/courses";
 import type { Course, MealType, PlannedMealWithTitle } from "@/lib/db/types";
-import { MEAL_TYPES, mealTypeInfo } from "@/lib/meal-types";
+import { mealsIn, SLOTS } from "@/lib/meal-slots";
+import { mealTypeInfo } from "@/lib/meal-types";
 import { quickSideNames } from "@/lib/quick-sides";
 import { AddMealDialog } from "./add-meal-dialog";
+import { DayCountPicker } from "./day-count-picker";
 import { useToast } from "./toast";
 
 interface MealPlannerProps {
-  monday: string;
   today: string;
+  /** The plan that includes today. */
+  plan: { startDate: string; endDate: string } | null;
+  /** From the plan's start, going on past its end. */
   meals: PlannedMealWithTitle[];
-  /** The plan the current shopping list was made from. */
-  shoppingPlanId: string | null;
 }
 
-const MAIN_SLOTS: MealType[] = ["breakfast", "lunch", "dinner"];
-
-export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlannerProps) {
+export function MealPlanner({ today, plan, meals }: MealPlannerProps) {
   const router = useRouter();
   const { addToast } = useToast();
   const [, startTransition] = useTransition();
   const [target, setTarget] = useState<{ day: string; mealType: MealType; sidesFor?: PlannedMealWithTitle } | null>(null);
+  const [changingDays, setChangingDays] = useState(false);
+  const [showEarlier, setShowEarlier] = useState(false);
   const [removed, setRemoved] = useState<string[]>([]);
 
   const shown = meals.filter((meal) => !removed.includes(meal.id));
-  const days = weekDays(monday);
-  const planId = shown[0]?.mealPlanId;
-  const isShoppingFor = shown.some((meal) => meal.mealPlanId === shoppingPlanId);
+  const daysLeft = plan ? daysBetween(today, plan.endDate) : [];
+  const earlier = plan && plan.startDate < today ? daysBetween(plan.startDate, addDays(today, -1)).filter((day) => shown.some((meal) => meal.scheduledDate === day)) : [];
+  const later = shown.filter((meal) => meal.scheduledDate > (plan?.endDate ?? addDays(today, -1)));
   const refresh = () => startTransition(() => router.refresh());
 
   const remove = async (meal: PlannedMealWithTitle) => {
@@ -64,19 +66,10 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
     }
   };
 
-  const shopForWeek = async () => {
-    try {
-      await sendJson("/api/shopping-list/generate", "POST", { mealPlanId: planId });
-      router.push("/shopping-list");
-    } catch {
-      addToast({ type: "error", title: "Couldn't make the shopping list." });
-    }
-  };
-
   const inSlot = (meal: PlannedMealWithTitle, course: Course) =>
     shown.some((other) => other.course === course && other.scheduledDate === meal.scheduledDate && other.mealType === meal.mealType);
 
-  const mealCard = (meal: PlannedMealWithTitle, showSlot: boolean) => (
+  const mealCard = (meal: PlannedMealWithTitle, day?: string) => (
     <Box key={meal.id} sx={{ pl: meal.course === "side" && inSlot(meal, "main") ? 2 : 0 }}>
       <Box
         sx={{ display: "flex", alignItems: "center", minWidth: 0, borderRadius: "12px", bgcolor: mealTypeInfo(meal.mealType).tint, color: "#fff", opacity: meal.status === "planned" ? 1 : 0.65 }}
@@ -85,7 +78,7 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
           <Typography sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere", fontSize: { md: "0.875rem" } }}>{meal.title}</Typography>
           {meal.quickSides.length > 0 && <Typography sx={{ fontSize: "0.875rem", overflowWrap: "anywhere" }}>with {quickSideNames(meal.quickSides)}</Typography>}
           <Typography sx={{ fontSize: "0.8125rem", color: "#e6e4da" }}>
-            {showSlot && `${mealTypeInfo(meal.mealType).label} · `}
+            {day && `${day} · `}{mealTypeInfo(meal.mealType).label}{" · "}
             {meal.course !== "meal" && `${courseInfo(meal.course).label} · `}
             {meal.status === "planned" ? `Serves ${meal.servings}` : meal.status === "cooked" ? "Cooked" : "Skipped"}
           </Typography>
@@ -107,66 +100,75 @@ export function MealPlanner({ monday, today, meals, shoppingPlanId }: MealPlanne
     </Box>
   );
 
-  const dayHeading = (day: string) => (
-    <Typography component="h2" sx={{ fontWeight: 700, color: day === today ? "primary.main" : "text.primary" }}>
-      {dayLabel(day)}
-      {day === today && <Box component="span" sx={{ ml: 1, fontSize: "0.8125rem", fontWeight: 600 }}>Today</Box>}
-    </Typography>
-  );
-
-  const rows: { label: string; types: MealType[]; add: MealType }[] = [
-    ...MAIN_SLOTS.map((type) => ({ label: mealTypeInfo(type).label, types: [type], add: type })),
-    { label: "Snacks and other", types: MEAL_TYPES.map((type) => type.value).filter((type) => !MAIN_SLOTS.includes(type)), add: "snack" },
-  ];
-
-  return (
-    <Container maxWidth={false} sx={{ maxWidth: 1400, pt: 1, pb: 4, px: { xs: 2, sm: 3, lg: 4 } }}>
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mb: 2 }}>
-        <IconButton component={Link} href={`/meal-plans?week=${addDays(monday, -7)}`} aria-label="Previous week" sx={{ width: 44, height: 44 }}><ChevronLeft /></IconButton>
-        <IconButton component={Link} href={`/meal-plans?week=${addDays(monday, 7)}`} aria-label="Next week" sx={{ width: 44, height: 44 }}><ChevronRight /></IconButton>
-        {!days.includes(today) && <Button component={Link} href="/meal-plans" sx={{ minHeight: 44 }}>This week</Button>}
-        <Box sx={{ flex: 1 }} />
-        {planId && (isShoppingFor ? (
-          <Button component={Link} href="/shopping-list" variant="contained" sx={{ minHeight: 44 }}>Open shopping list</Button>
-        ) : (
-          <Button variant="contained" onClick={shopForWeek} sx={{ minHeight: 44 }}>Shop for this week</Button>
-        ))}
-      </Box>
-
-      {/* Phone and tablet: one day under another. */}
-      <Stack spacing={1} sx={{ display: { md: "none" } }}>
-        {days.map((day) => (
-          <Box key={day} component="section" aria-label={dayLabel(day)} sx={{ p: 1.5, borderRadius: "16px", bgcolor: "background.paper", border: 1, borderColor: day === today ? "primary.main" : "divider" }}>
-            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              {dayHeading(day)}
-              <IconButton aria-label={`Add a meal to ${weekdayName(day)}`} onClick={() => setTarget({ day, mealType: "dinner" })} sx={{ width: 44, height: 44, color: "primary.main" }}><Add /></IconButton>
-            </Box>
-            <Stack spacing={1} sx={{ mt: shown.some((meal) => meal.scheduledDate === day) ? 1 : 0 }}>
-              {shown.filter((meal) => meal.scheduledDate === day).map((meal) => mealCard(meal, true))}
-            </Stack>
-          </Box>
-        ))}
-      </Stack>
-
-      {/* Desktop: the whole week at once. */}
-      <Box sx={{ display: { xs: "none", md: "grid" }, gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 1 }}>
-        {days.map((day) => <Box key={day} sx={{ px: 0.5, py: 1 }}>{dayHeading(day)}</Box>)}
-        {rows.flatMap((row) => days.map((day) => {
-          const here = shown.filter((meal) => meal.scheduledDate === day && row.types.includes(meal.mealType));
+  const daySection = (day: string) => {
+    const isPast = day < today;
+    return (
+      <Box
+        key={day}
+        component="section"
+        aria-label={dayLabel(day)}
+        sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "110px repeat(4, minmax(0, 1fr))" }, gap: 1, py: 1.5, borderBottom: 1, borderColor: "divider" }}
+      >
+        <Typography component="h2" sx={{ gridColumn: { xs: "1 / -1", md: "1" }, pt: { md: 1 }, fontWeight: 700, color: day === today ? "primary.main" : "text.primary" }}>
+          {dayLabel(day)}
+          {day === today && <Box component="span" sx={{ display: { md: "block" }, ml: { xs: 1, md: 0 }, fontSize: "0.8125rem", fontWeight: 600 }}>Today</Box>}
+        </Typography>
+        {SLOTS.map(({ mealType }) => {
+          const label = mealTypeInfo(mealType).label;
+          const here = mealsIn(shown, { day, mealType });
           return (
-            <Stack key={`${row.label} ${day}`} spacing={0.75} sx={{ minHeight: 84 }}>
-              {here.map((meal) => mealCard(meal, row.types.length > 1))}
-              <ButtonBase
-                aria-label={`Add ${row.label.toLowerCase()} to ${weekdayName(day)}`}
-                onClick={() => setTarget({ day, mealType: row.add })}
-                sx={{ flex: here.length ? "0 0 32px" : 1, borderRadius: "12px", border: "1px dashed", borderColor: "divider", color: "text.secondary", fontFamily: "inherit", fontSize: "0.8125rem", px: 0.5, "&:hover, &:focus-visible": { bgcolor: "action.hover", color: "text.primary" } }}
-              >
-                {here.length ? <Add fontSize="small" /> : row.types.length > 1 ? "Add snack" : `Add ${row.label.toLowerCase()}`}
-              </ButtonBase>
+            <Stack key={mealType} spacing={0.5} sx={{ minWidth: 0 }}>
+              {here.map((meal) => mealCard(meal))}
+              {!isPast && (
+                <ButtonBase
+                  aria-label={here.length ? `Add another ${label.toLowerCase()} to ${dayLabel(day)}` : `Add ${label.toLowerCase()} to ${dayLabel(day)}`}
+                  onClick={() => setTarget({ day, mealType })}
+                  sx={{ gap: 0.5, minHeight: here.length ? 32 : 56, borderRadius: "12px", border: "1px dashed", borderColor: "divider", color: "text.secondary", fontFamily: "inherit", fontSize: "0.9375rem", "&:hover, &.Mui-focusVisible": { bgcolor: "action.hover", color: "text.primary" } }}
+                >
+                  <Add fontSize="small" />{here.length === 0 && label}
+                </ButtonBase>
+              )}
             </Stack>
           );
-        }))}
+        })}
       </Box>
+    );
+  };
+
+  return (
+    <Container maxWidth="lg" sx={{ pt: 1, pb: 4 }}>
+      {!plan || changingDays ? (
+        <Card sx={{ mb: 2, p: 2.5 }}>
+          <DayCountPicker
+            current={daysLeft.length || undefined}
+            onPicked={() => {
+              setChangingDays(false);
+              refresh();
+            }}
+          />
+          {plan && <Button onClick={() => setChangingDays(false)} sx={{ mt: 1, minHeight: 44 }}>Cancel</Button>}
+        </Card>
+      ) : (
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 1 }}>
+          <Button variant="outlined" onClick={() => setChangingDays(true)} sx={{ minHeight: 44 }}>{daysLeft.length} day{daysLeft.length === 1 ? "" : "s"}: change</Button>
+          <Box sx={{ flex: 1 }} />
+          <Button component={Link} href="/shopping-list" variant="contained" sx={{ minHeight: 44 }}>Shopping list</Button>
+        </Box>
+      )}
+
+      {earlier.length > 0 && (
+        <Button aria-expanded={showEarlier} onClick={() => setShowEarlier((open) => !open)} sx={{ minHeight: 44 }}>{showEarlier ? "Hide earlier days" : "Show earlier days"}</Button>
+      )}
+      {showEarlier && earlier.map(daySection)}
+      {daysLeft.map(daySection)}
+
+      {later.length > 0 && (
+        <Box component="section" aria-label="Later" sx={{ mt: 3 }}>
+          <Typography component="h2" sx={{ fontWeight: 700 }}>Later</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Already planned for after these days, so not on your shopping list yet.</Typography>
+          <Stack spacing={1}>{later.map((meal) => mealCard(meal, dayLabel(meal.scheduledDate)))}</Stack>
+        </Box>
+      )}
 
       <AddMealDialog
         target={target}

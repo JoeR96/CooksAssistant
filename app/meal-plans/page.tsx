@@ -2,27 +2,22 @@ import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
 import { Header } from '@/components/header';
 import { MealPlanner } from '@/components/meal-planner';
-import { addDays, isDay, today, weekLabel, weekStart } from '@/lib/dates';
-import { plannedMealQueries, shoppingListQueries } from '@/lib/db/queries';
+import { addDays, rangeLabel, today } from '@/lib/dates';
+import { mealPlanQueries, plannedMealQueries } from '@/lib/db/queries';
 
-export default async function MealPlansPage({ searchParams }: { searchParams: Promise<{ week?: string | string[] }> }) {
+export default async function MealPlansPage() {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const { week } = await searchParams;
   const now = today();
-  const monday = weekStart(isDay(week) ? week : now);
-  const thisWeek = weekStart(now);
-  const [meals, list] = await Promise.all([
-    plannedMealQueries.listBetween(userId, monday, addDays(monday, 6)),
-    shoppingListQueries.getCurrent(userId),
-  ]);
+  const plan = await mealPlanQueries.getCovering(userId, now);
+  // Looks well past the plan's end, so that meals beyond it are never lost from view.
+  const meals = await plannedMealQueries.listBetween(userId, plan?.startDate ?? now, addDays(now, 366));
 
-  const title = monday === thisWeek ? 'This week' : monday === addDays(thisWeek, 7) ? 'Next week' : 'Plan';
   return (
     <>
-      <Header title={title} subtitle={weekLabel(monday)} />
-      <MealPlanner key={monday} monday={monday} today={now} meals={meals} shoppingPlanId={list?.mealPlanId ?? null} />
+      <Header title="Plan" subtitle={plan ? rangeLabel(now, plan.endDate) : undefined} />
+      <MealPlanner today={now} plan={plan && { startDate: plan.startDate, endDate: plan.endDate }} meals={meals} />
     </>
   );
 }

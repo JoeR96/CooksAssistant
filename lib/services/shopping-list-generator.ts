@@ -19,7 +19,10 @@ interface PlannedIngredient {
   recipes: Map<string, string>;
 }
 
-/** Ingredients still to buy, by catalogue entry: meals already cooked or skipped need nothing. */
+/**
+ * Ingredients still to buy, by catalogue entry. Meals already cooked or skipped, on days gone by, or after
+ * the plan ends need nothing.
+ */
 async function ingredientsOf(plan: MealPlanWithMeals) {
   const found = new Map<string, PlannedIngredient>();
   const add = (entry: Ingredient, amount: IngredientAmount | null, times: number, meal: { id: string; title: string }) => {
@@ -30,7 +33,7 @@ async function ingredientsOf(plan: MealPlanWithMeals) {
     found.set(entry.id, planned);
   };
 
-  const meals = plan.meals.filter((meal) => meal.status === 'planned');
+  const meals = plan.meals.filter((meal) => meal.status === 'planned' && meal.scheduledDate >= today() && meal.scheduledDate <= plan.endDate);
   const links = await ingredientQueries.forRecipes([...new Set(meals.map((meal) => meal.recipe.id))]);
   for (const meal of meals) {
     const { id, title, servings } = meal.recipe;
@@ -68,8 +71,8 @@ export async function shopForMealPlan(mealPlanId: string, userId: string): Promi
 }
 
 /**
- * Call after a Meal Plan changes. Planning next week must not replace the list for the week being
- * shopped for, so another plan only takes over once the current one has ended.
+ * Call after a Meal Plan's meals change. If the list belongs to another plan, this one only takes over
+ * once that has ended.
  */
 export async function syncShoppingListAfterPlanChange(mealPlanId: string, userId: string): Promise<void> {
   const list = await shoppingListQueries.getCurrent(userId);
