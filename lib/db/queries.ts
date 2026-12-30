@@ -1,5 +1,7 @@
 import { eq, and, or, desc, ilike, asc, sql, inArray, gte, lte } from 'drizzle-orm';
-import { addQuantities } from '@/lib/shopping/quantities';
+import { correctSpelling } from '@/lib/ingredients';
+import { readItem } from '@/lib/shopping/lines';
+import { addQuantities, needsMore } from '@/lib/shopping/quantities';
 import { db } from './index';
 import { recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems } from './schema';
 import {
@@ -13,6 +15,10 @@ import {
 } from './types';
 
 // === Recipes ===
+
+/** Every way of saving a recipe goes through here, so its ingredients are spelt the same everywhere. */
+const withTidyIngredients = <T extends Partial<NewRecipe>>(recipe: T): T =>
+  recipe.ingredients ? { ...recipe, ingredients: recipe.ingredients.map(correctSpelling) } : recipe;
 
 export const recipeQueries = {
   async getByUserId(userId: string): Promise<Recipe[]> {
@@ -57,13 +63,13 @@ export const recipeQueries = {
   },
 
   async create(recipe: NewRecipe): Promise<Recipe> {
-    const result = await db.insert(recipes).values(recipe).returning();
+    const result = await db.insert(recipes).values(withTidyIngredients(recipe)).returning();
     return result[0];
   },
 
   async update(id: string, userId: string, updates: Partial<NewRecipe>): Promise<Recipe | null> {
     const result = await db.update(recipes)
-      .set({ ...updates, updatedAt: new Date() })
+      .set({ ...withTidyIngredients(updates), updatedAt: new Date() })
       .where(and(eq(recipes.id, id), eq(recipes.createdBy, userId)))
       .returning();
     return result[0] || null;
@@ -266,14 +272,14 @@ export const shoppingListQueries = {
   },
 
   /**
-   * Makes the list's planned items match what `loadItems` returns. Items still wanted keep their row, so ticks survive,
-   * and items the user typed in are left alone. Moving to a different plan starts it afresh: old planned
+   * Makes the list's planned items match what `loadItems` returns, one per ingredient. Items still wanted keep their row, so
+   * ticks survive unless more is needed than was bought, and items the user typed in are left alone. Moving to a different plan starts it afresh: old planned
    * items and anything already ticked go.
    */
   async syncPlannedItems(
     userId: string,
     plan: Pick<MealPlan, 'id' | 'name'>,
-    loadItems: () => Promise<{ name: string; recipeId: string | null }[]>,
+    loadItems: () => Promise<{ name: string; quantity: string | null; recipeId: string | null }[]>,
   ): Promise<void> {
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shopping-list:${userId}`}))`);
@@ -297,13 +303,31 @@ export const shoppingListQueries = {
 
       const existing = await tx.select().from(shoppingListItems)
         .where(and(eq(shoppingListItems.shoppingListId, list.id), eq(shoppingListItems.fromPlan, true)));
-      const wanted = new Set(items.map((item) => item.name.toLowerCase()));
-      const have = new Set(existing.map((item) => item.name.toLowerCase()));
+      const keyFor = (name: string, quantity: string | null) => readItem({ name, quantity, fromPlan: true }).key;
+      const rows = new Map<string, ShoppingListItem[]>();
+      for (const row of existing) {
+        const key = keyFor(row.name, row.quantity);
+        rows.set(key, [...(rows.get(key) ?? []), row]);
+      }
 
-      const stale = existing.filter((item) => !wanted.has(item.name.toLowerCase())).map((item) => item.id);
+      const kept = new Set<string>();
+      const missing: typeof items = [];
+      for (const item of items) {
+        const [row, ...repeats] = rows.get(keyFor(item.name, item.quantity)) ?? [];
+        if (!row) {
+          missing.push(item);
+          continue;
+        }
+        kept.add(row.id);
+        const had = [row, ...repeats].map((one) => readItem(one).quantity).reduce(addQuantities, null);
+        const checked = row.checked && repeats.every((one) => one.checked) && !needsMore(had, item.quantity);
+        if (row.name !== item.name || row.quantity !== item.quantity || row.recipeId !== item.recipeId || row.checked !== checked) {
+          await tx.update(shoppingListItems).set({ ...item, checked }).where(eq(shoppingListItems.id, row.id));
+        }
+      }
+
+      const stale = existing.filter((row) => !kept.has(row.id)).map((row) => row.id);
       if (stale.length > 0) await tx.delete(shoppingListItems).where(inArray(shoppingListItems.id, stale));
-
-      const missing = items.filter((item) => !have.has(item.name.toLowerCase()));
       if (missing.length > 0) {
         await tx.insert(shoppingListItems)
           .values(missing.map((item) => ({ ...item, shoppingListId: list.id, fromPlan: true })));
@@ -329,8 +353,8 @@ export const shoppingListQueries = {
 
   /**
    * Adds a Built Meal's ingredients, creating the list if there is none. One that is already waiting to be
-   * bought gets the extra quantity instead of a second line. Planned items stay separate, because
-   * `syncPlannedItems` rewrites them.
+   * bought gets the extra quantity. Planned items keep their own row, because `syncPlannedItems` rewrites
+   * them, and the page shows both as one line.
    */
   async addBuiltMeal(userId: string, meal: string, items: { name: string; quantity: string | null }[]): Promise<void> {
     await db.transaction(async (tx) => {
@@ -350,11 +374,13 @@ export const shoppingListQueries = {
         ));
 
       for (const item of items) {
-        const same = waiting.find((other) => other.name.toLowerCase() === item.name.toLowerCase());
+        const { key } = readItem({ ...item, fromPlan: false });
+        const same = waiting.find((other) => readItem(other).key === key);
         if (same) {
           await tx.update(shoppingListItems)
             .set({
-              quantity: addQuantities(same.quantity, item.quantity)?.slice(0, 100) ?? null,
+              quantity: addQuantities(readItem(same).quantity, item.quantity)?.slice(0, 100) ?? null,
+              name: readItem(same).name,
               builtFor: [...new Set([...same.builtFor, meal])],
             })
             .where(eq(shoppingListItems.id, same.id));

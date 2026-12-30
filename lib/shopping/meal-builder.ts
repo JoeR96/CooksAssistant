@@ -6,6 +6,7 @@ import { addQuantities, formatQuantity } from "./quantities";
  */
 
 interface Ingredient {
+  /** As in `lib/ingredients/catalogue.ts`, so it joins the same ingredient from a recipe. */
   name: string;
   /** Per serving. Leave out for things bought once whatever the servings, such as curry powder. */
   amount?: number;
