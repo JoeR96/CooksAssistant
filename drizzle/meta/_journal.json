@@ -57,6 +57,13 @@
       "when": 1798648320911,
       "tag": "0007_ingredient_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798652153414,
+      "tag": "0008_unwrap_recipe_lists",
+      "breakpoints": true
     }
   ]
 }
