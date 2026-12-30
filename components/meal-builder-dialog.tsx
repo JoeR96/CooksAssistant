@@ -55,7 +55,10 @@ function OptionTiles({ options, picked, onPick }: { options: MealOption[]; picke
 }
 
 export function MealBuilderDialog({ open, onClose, onAdded }: MealBuilderDialogProps) {
-  const isMobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const { breakpoints } = useTheme();
+  const isMobile = useMediaQuery(breakpoints.down("sm"));
+  // Wide screens show every choice at once beside the meal. Narrow ones take it a step at a time.
+  const isWide = useMediaQuery(breakpoints.up("md"));
   const [step, setStep] = useState(0);
   const [protein, setProtein] = useState<MealOption | null>(null);
   const [base, setBase] = useState<MealOption | null>(null);
@@ -113,6 +116,79 @@ export function MealBuilderDialog({ open, onClose, onAdded }: MealBuilderDialogP
     }
   };
 
+  const title = (
+    <DialogTitle id="meal-builder-title" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pb: 1, fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.5rem" }}>
+      Build a meal
+      <IconButton aria-label="Close" onClick={onClose}><Close /></IconButton>
+    </DialogTitle>
+  );
+  const checklist = (
+    <>
+      <ServingsStepper value={servings} onChange={setServings} />
+      {items.map((item) => (
+        <Box key={item.name} component="label" sx={{ display: "flex", alignItems: "center", minHeight: 48, borderBottom: 1, borderColor: "divider", cursor: "pointer" }}>
+          <Checkbox checked={item.ticked} onChange={() => setTicks((all) => ({ ...all, [item.name]: !item.ticked }))} sx={{ ml: -1.25 }} />
+          <Typography sx={{ flex: 1 }}>{item.name}</Typography>
+          <Typography color="text.secondary">{item.quantity ?? (item.staple && !item.ticked ? "Cupboard" : "")}</Typography>
+        </Box>
+      ))}
+    </>
+  );
+  const summary = (
+    <Box aria-live="polite">
+      <Typography sx={{ fontWeight: 600 }}>{picked.length === 0 ? "Nothing picked yet" : mealName(main, extras)}</Typography>
+      {main.length > 0 && extras.length > 0 && (
+        <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>With {extras.map(({ label }) => label.toLowerCase()).join(", ")}</Typography>
+      )}
+    </Box>
+  );
+  const addButton = (
+    <Button fullWidth variant="contained" disabled={saving || toBuy.length === 0} onClick={add} sx={{ minHeight: 48 }}>
+      {toBuy.length === 0 ? "Nothing to add" : `Add ${toBuy.length} ${toBuy.length === 1 ? "item" : "items"} to list`}
+    </Button>
+  );
+  const problem = error && <Typography role="alert" color="error">{error}</Typography>;
+
+  if (isWide) {
+    const sections = [
+      { heading: "Protein", options: PROTEINS, onPick: pickProtein },
+      { heading: "Rice or carb", options: BASES, onPick: pickBase },
+      { heading: "Veg and extras", options: EXTRAS, onPick: pickExtra },
+    ];
+    return (
+      <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg" aria-labelledby="meal-builder-title" slotProps={{ paper: { sx: { height: "min(760px, calc(100% - 64px))" } } }}>
+        {title}
+        <Box sx={{ display: "flex", flex: 1, minHeight: 0, borderTop: 1, borderColor: "divider" }}>
+          <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto", px: 3, py: 2.5 }}>
+            {sections.map(({ heading, options, onPick }) => (
+              <Box key={heading} component="section" aria-label={heading} sx={{ mb: 3 }}>
+                <Typography component="h3" sx={{ mb: 1.25, fontWeight: 700, fontSize: "1.125rem" }}>
+                  {heading}
+                  <Typography component="span" color="text.secondary" sx={{ ml: 1, fontSize: "0.875rem" }}>{options === EXTRAS ? "As many as you like" : "Pick one, or none"}</Typography>
+                </Typography>
+                <OptionTiles options={options} picked={picked} onPick={onPick} />
+              </Box>
+            ))}
+          </Box>
+          <Box component="section" aria-label="Your meal" sx={{ display: "flex", flexDirection: "column", width: 360, borderLeft: 1, borderColor: "divider" }}>
+            <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 3, py: 2.5 }}>
+              {summary}
+              {picked.length === 0
+                ? <Typography color="text.secondary" sx={{ mt: 0.5, fontSize: "0.9375rem" }}>What you need to buy shows up here as you pick.</Typography>
+                : (
+                  <Box sx={{ mt: 1 }}>
+                    {checklist}
+                    <Typography color="text.secondary" sx={{ mt: 1.5, fontSize: "0.875rem" }}>Untick anything you already have.</Typography>
+                  </Box>
+                )}
+            </Box>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1, p: 2, borderTop: 1, borderColor: "divider" }}>{problem}{addButton}</Box>
+          </Box>
+        </Box>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog
       open={open}
@@ -123,10 +199,7 @@ export function MealBuilderDialog({ open, onClose, onAdded }: MealBuilderDialogP
       aria-labelledby="meal-builder-title"
       slotProps={{ paper: { sx: { height: { sm: "min(720px, calc(100% - 64px))" } } } }}
     >
-      <DialogTitle id="meal-builder-title" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pb: 1, fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.5rem" }}>
-        Build a meal
-        <IconButton aria-label="Close" onClick={onClose}><Close /></IconButton>
-      </DialogTitle>
+      {title}
       <Stepper nonLinear alternativeLabel activeStep={step} sx={{ px: 1, pb: 1.5 }}>
         {STEPS.map((label, index) => (
           <Step key={label} completed={done[index]} disabled={index === REVIEW_STEP && picked.length === 0}>
@@ -144,35 +217,15 @@ export function MealBuilderDialog({ open, onClose, onAdded }: MealBuilderDialogP
         {step === 0 && <OptionTiles options={PROTEINS} picked={picked} onPick={pickProtein} />}
         {step === 1 && <OptionTiles options={BASES} picked={picked} onPick={pickBase} />}
         {step === EXTRAS_STEP && <OptionTiles options={EXTRAS} picked={picked} onPick={pickExtra} />}
-        {step === REVIEW_STEP && (
-          <>
-            <ServingsStepper value={servings} onChange={setServings} />
-            {items.map((item) => (
-              <Box key={item.name} component="label" sx={{ display: "flex", alignItems: "center", minHeight: 48, borderBottom: 1, borderColor: "divider", cursor: "pointer" }}>
-                <Checkbox checked={item.ticked} onChange={() => setTicks((all) => ({ ...all, [item.name]: !item.ticked }))} sx={{ ml: -1.25 }} />
-                <Typography sx={{ flex: 1 }}>{item.name}</Typography>
-                <Typography color="text.secondary">{item.quantity ?? (item.staple && !item.ticked ? "Cupboard" : "")}</Typography>
-              </Box>
-            ))}
-          </>
-        )}
+        {step === REVIEW_STEP && checklist}
       </DialogContent>
 
       <DialogActions disableSpacing sx={{ flexDirection: "column", alignItems: "stretch", gap: 1.25, p: 2 }}>
-        {error && <Typography role="alert" color="error">{error}</Typography>}
-        <Box aria-live="polite">
-          <Typography sx={{ fontWeight: 600 }}>{picked.length === 0 ? "Nothing picked yet" : mealName(main, extras)}</Typography>
-          {main.length > 0 && extras.length > 0 && (
-            <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>With {extras.map(({ label }) => label.toLowerCase()).join(", ")}</Typography>
-          )}
-        </Box>
+        {problem}
+        {summary}
         <Box sx={{ display: "flex", gap: 1 }}>
           {step > 0 && <Button variant="outlined" onClick={() => setStep(step - 1)} sx={{ minHeight: 48, px: 3 }}>Back</Button>}
-          {step === REVIEW_STEP ? (
-            <Button fullWidth variant="contained" disabled={saving || toBuy.length === 0} onClick={add} sx={{ minHeight: 48 }}>
-              {toBuy.length === 0 ? "Nothing to add" : `Add ${toBuy.length} ${toBuy.length === 1 ? "item" : "items"} to list`}
-            </Button>
-          ) : (
+          {step === REVIEW_STEP ? addButton : (
             <Button fullWidth variant={step === EXTRAS_STEP || done[step] ? "contained" : "outlined"} disabled={step === EXTRAS_STEP && picked.length === 0} onClick={() => setStep(step + 1)} sx={{ minHeight: 48 }}>
               {step === EXTRAS_STEP ? "Review" : done[step] ? "Next" : "Skip"}
             </Button>
