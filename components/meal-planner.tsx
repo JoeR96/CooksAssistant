@@ -11,6 +11,7 @@ import { courseInfo } from "@/lib/courses";
 import type { Course, MealType, PlannedMealWithTitle } from "@/lib/db/types";
 import { mealsIn, SLOTS } from "@/lib/meal-slots";
 import { mealTypeInfo } from "@/lib/meal-types";
+import { nutritionLabel, totalNutrition } from "@/lib/nutrition";
 import { quickSideNames } from "@/lib/quick-sides";
 import { AddMealDialog } from "./add-meal-dialog";
 import { DayCountPicker } from "./day-count-picker";
@@ -81,6 +82,7 @@ export function MealPlanner({ today, plan, meals }: MealPlannerProps) {
             {day && `${day} · `}{mealTypeInfo(meal.mealType).label}{" · "}
             {meal.course !== "meal" && `${courseInfo(meal.course).label} · `}
             {meal.status === "planned" ? `Serves ${meal.servings}` : meal.status === "cooked" ? "Cooked" : "Skipped"}
+            {meal.calories !== null && ` · ${meal.calories.toLocaleString("en-GB")} kcal`}
           </Typography>
         </Box>
         <IconButton aria-label={`Remove ${meal.title}`} onClick={() => remove(meal)} sx={{ color: "inherit", width: { xs: 44, md: 32 }, height: 44, borderRadius: "10px" }}>
@@ -102,6 +104,8 @@ export function MealPlanner({ today, plan, meals }: MealPlannerProps) {
 
   const daySection = (day: string) => {
     const isPast = day < today;
+    const { incomplete, ...total } = totalNutrition(shown.filter((meal) => meal.scheduledDate === day));
+    const hasTotal = total.calories > 0 || total.protein > 0;
     return (
       <Box
         key={day}
@@ -112,6 +116,12 @@ export function MealPlanner({ today, plan, meals }: MealPlannerProps) {
         <Typography component="h2" sx={{ gridColumn: { xs: "1 / -1", md: "1" }, pt: { md: 1 }, fontWeight: 700, color: day === today ? "primary.main" : "text.primary" }}>
           {dayLabel(day)}
           {day === today && <Box component="span" sx={{ display: { md: "block" }, ml: { xs: 1, md: 0 }, fontSize: "0.8125rem", fontWeight: 600 }}>Today</Box>}
+          {hasTotal && (
+            <Box component="span" sx={{ display: "block", mt: 0.25, fontSize: "0.8125rem", fontWeight: 400, color: "text.secondary" }}>
+              {nutritionLabel(total)}
+              {incomplete > 0 && ` (${incomplete} meal${incomplete === 1 ? "" : "s"} not fully counted)`}
+            </Box>
+          )}
         </Typography>
         {SLOTS.map(({ mealType }) => {
           const label = mealTypeInfo(mealType).label;

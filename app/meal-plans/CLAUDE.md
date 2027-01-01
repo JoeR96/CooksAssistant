@@ -30,7 +30,7 @@ Mutations to `planned_meals` always verify ownership by joining through `meal_pl
 ## Conventions
 
 - A side is an ordinary Planned Meal. It goes with the main in the same day and slot, so there is no link to keep up to date. Its Recipe's `course` says it is a side.
-- After any change to a Planned Meal, the route calls `syncShoppingListAfterPlanChange`.
+- The screens' route and Claude's connector both add and remove meals through `lib/services/meal-planning.ts`, which keeps the shopping list in step. Anything else that changes a Planned Meal calls `syncShoppingListAfterPlanChange`.
 - Dates are plain `YYYY-MM-DD` days. Use `lib/dates.ts`, never `new Date(day)` in local time. "Today" is London time.
 - `recipeId` on `planned_meals` uses `onDelete: 'restrict'` — a Recipe referenced by any Planned Meal cannot be deleted. Surface the constraint to the user; don't silently swallow it.
 - `servings` scales the shopping list's amounts. See Servings in the glossary.

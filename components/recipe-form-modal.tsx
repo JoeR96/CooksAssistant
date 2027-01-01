@@ -24,6 +24,7 @@ import { sendJson } from "@/lib/api-client";
 import { parseIngredients, parseSteps } from "@/lib/cooking";
 import { courseInfo } from "@/lib/courses";
 import type { Course, MealType, Recipe } from "@/lib/db/types";
+import { MAX_CALORIES, MAX_PROTEIN } from "@/lib/nutrition";
 import { MAX_SERVINGS } from "@/lib/servings";
 import { ImageUpload } from "./image-upload";
 import { CourseToggle, MealTypeToggle } from "./meal-slot-fields";
@@ -41,6 +42,8 @@ const toFormData = (recipe?: Recipe) => ({
   course: recipe?.course ?? ("meal" as Course),
   sweet: recipe?.sweet ?? false,
   servings: recipe?.servings?.toString() ?? "",
+  calories: recipe?.calories?.toString() ?? "",
+  protein: recipe?.protein?.toString() ?? "",
   ingredients: recipe?.ingredients?.join("\n") ?? "",
   steps: recipe?.steps ?? "",
   description: recipe?.description ?? "",
@@ -74,6 +77,11 @@ export function RecipeFormModal({ open, onClose, recipe, isEditing = false }: Re
     setError("");
   };
 
+  const setNumber = (field: "servings" | "calories" | "protein", max: number) => (value: string) => {
+    const typed = value.replace(/\D/g, "");
+    if (Number(typed) <= max) set(field)(typed);
+  };
+
   const ingredients = parseIngredients(form.ingredients);
   const steps = parseSteps(form.steps);
 
@@ -99,6 +107,8 @@ export function RecipeFormModal({ open, onClose, recipe, isEditing = false }: Re
         course: form.course,
         sweet: form.sweet,
         servings: Number(form.servings) || null,
+        calories: form.calories ? Number(form.calories) : null,
+        protein: form.protein ? Number(form.protein) : null,
         ingredients,
         steps: steps.join("\n"),
         tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
@@ -155,12 +165,26 @@ export function RecipeFormModal({ open, onClose, recipe, isEditing = false }: Re
             label="Serves"
             helperText="How many people the ingredients feed. Your shopping list uses it to work out amounts."
             value={form.servings}
-            onChange={(event) => {
-              const typed = event.target.value.replace(/\D/g, "");
-              if (Number(typed) <= MAX_SERVINGS) set("servings")(typed);
-            }}
+            onChange={(event) => setNumber("servings", MAX_SERVINGS)(event.target.value)}
             slotProps={{ htmlInput: { inputMode: "numeric" } }}
           />
+          <Box>
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1.5 }}>
+              <TextField
+                label="Calories (kcal)"
+                value={form.calories}
+                onChange={(event) => setNumber("calories", MAX_CALORIES)(event.target.value)}
+                slotProps={{ htmlInput: { inputMode: "numeric" } }}
+              />
+              <TextField
+                label="Protein (g)"
+                value={form.protein}
+                onChange={(event) => setNumber("protein", MAX_PROTEIN)(event.target.value)}
+                slotProps={{ htmlInput: { inputMode: "numeric" } }}
+              />
+            </Box>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>For one portion. Your plan adds them up for each day.</Typography>
+          </Box>
           <TextField
             fullWidth
             multiline

@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/utils';
-import { isDay, rangeLabel, today } from '@/lib/dates';
+import { isDay, today } from '@/lib/dates';
 import { isForeignKeyError } from '@/lib/db/errors';
-import { mealPlanQueries, plannedMealQueries } from '@/lib/db/queries';
 import { mealTypeEnum } from '@/lib/db/schema';
 import { MAX_PLAN_DAYS } from '@/lib/meal-slots';
 import { quickSidesSchema } from '@/lib/quick-sides';
-import { syncShoppingListAfterPlanChange } from '@/lib/services/shopping-list-generator';
+import { planMeals } from '@/lib/services/meal-planning';
 
 const bodySchema = z.object({
   recipeId: z.uuid(),
@@ -29,19 +28,13 @@ export async function POST(request: NextRequest) {
   }
 
   const { recipeId, sideRecipeIds, quickSides, servings, slots } = body.data;
-  const now = today();
-  const days = slots.map(({ day }) => day).sort();
-  if (days[0] < now) return NextResponse.json({ error: 'That day has passed' }, { status: 400 });
-  const lastDay = days[days.length - 1];
-  const current = await mealPlanQueries.getCovering(userId, now);
-  const plan = current && current.endDate >= lastDay ? current : await mealPlanQueries.setDays(userId, now, lastDay, rangeLabel);
+  if (slots.some(({ day }) => day < today())) return NextResponse.json({ error: 'That day has passed' }, { status: 400 });
 
   try {
-    const meals = await plannedMealQueries.addMeals(plan.id, userId, slots.flatMap(({ day, mealType }) => {
+    const meals = await planMeals(userId, slots.flatMap(({ day, mealType }) => {
       const slot = { scheduledDate: day, mealType, servings };
       return [{ ...slot, recipeId, quickSides }, ...sideRecipeIds.map((id) => ({ ...slot, recipeId: id }))];
     }));
-    await syncShoppingListAfterPlanChange(plan.id, userId);
     return NextResponse.json(meals, { status: 201 });
   } catch (error) {
     if (isForeignKeyError(error)) return NextResponse.json({ error: 'Recipe not found' }, { status: 404 });

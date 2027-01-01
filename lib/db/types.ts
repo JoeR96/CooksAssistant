@@ -36,7 +36,7 @@ export interface MealPlanWithMeals extends MealPlan {
   meals: (PlannedMeal & { recipe: Pick<Recipe, 'id' | 'title' | 'imageUrl' | 'ingredients' | 'servings'> })[];
 }
 
-export type PlannedMealWithTitle = PlannedMeal & Pick<Recipe, 'title' | 'course'>;
+export type PlannedMealWithTitle = PlannedMeal & Pick<Recipe, 'title' | 'course' | 'calories' | 'protein'>;
 
 // Shopping List context
 export type ShoppingList = InferSelectModel<typeof shoppingLists>;

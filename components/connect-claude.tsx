@@ -15,7 +15,7 @@ interface ConnectClaudeProps {
   lastUsed: string | null;
 }
 
-const ASKS = ["Add this to my recipes: [paste a YouTube link]", "Find my recipes that use orzo", "Mark my hasselback potatoes as a side"];
+const ASKS = ["Add this to my recipes: [paste a YouTube link]", "Find my recipes that use orzo", "Plan my meals for the weekend", "Mark my hasselback potatoes as a side"];
 
 export function ConnectClaude({ address, hasKey, lastUsed }: ConnectClaudeProps) {
   const { addToast } = useToast();
@@ -66,7 +66,7 @@ export function ConnectClaude({ address, hasKey, lastUsed }: ConnectClaudeProps)
         </Box>
         <Dialog open={disconnecting} onClose={() => setDisconnecting(false)} aria-labelledby="disconnect-title">
           <DialogTitle id="disconnect-title">Disconnect BigClaude?</DialogTitle>
-          <DialogContent>BigClaude won&apos;t be able to see or add recipes until you set it up again with a new key. Your recipes stay as they are.</DialogContent>
+          <DialogContent>BigClaude won&apos;t be able to see or change your recipes and plan until you set it up again with a new key. Your recipes stay as they are.</DialogContent>
           <DialogActions sx={{ px: 3, pb: 2.5 }}>
             <Button onClick={() => setDisconnecting(false)} sx={{ minHeight: 44 }}>Cancel</Button>
             <Button color="error" variant="contained" onClick={disconnect} sx={{ minHeight: 44 }}>Disconnect</Button>
