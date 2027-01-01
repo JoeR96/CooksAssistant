@@ -71,6 +71,13 @@
       "when": 1798808602103,
       "tag": "0009_recipe_nutrition",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798809966181,
+      "tag": "0010_ingredient_freezer",
+      "breakpoints": true
     }
   ]
 }

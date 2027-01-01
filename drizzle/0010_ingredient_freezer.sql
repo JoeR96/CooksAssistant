@@ -1,0 +1,1 @@
+ALTER TABLE "ingredients" ADD COLUMN "freezer" boolean DEFAULT false NOT NULL;

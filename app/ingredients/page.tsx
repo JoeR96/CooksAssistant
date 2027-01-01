@@ -12,7 +12,7 @@ export default async function IngredientsPage({ searchParams }: { searchParams: 
   return (
     <>
       <Header title="Ingredients" subtitle="Everything your recipes use, once each" />
-      <IngredientCatalogue initialEntries={entries} pantryOnly={show === "pantry"} />
+      <IngredientCatalogue initialEntries={entries} initialShow={show === "pantry" || show === "freezer" ? show : "all"} />
     </>
   );
 }

@@ -133,8 +133,9 @@ export const ingredientQueries = {
   /**
    * Changes an entry. A new name that another entry already has merges this one into it: its recipes and
    * shopping items move over, and its names are remembered, so the duplicate doesn't come back.
+   * Marking it as kept in the freezer takes it out of the pantry, and the other way round.
    */
-  async update(id: string, userId: string, updates: Partial<Pick<Ingredient, 'name' | 'aisle' | 'pantry' | 'otherNames'>>): Promise<Ingredient | null> {
+  async update(id: string, userId: string, updates: Partial<Pick<Ingredient, 'name' | 'aisle' | 'pantry' | 'freezer' | 'otherNames'>>): Promise<Ingredient | null> {
     return db.transaction(async (tx) => {
       const all = await entriesOf(tx, userId).for('update');
       const entry = all.find((one) => one.id === id);
@@ -158,7 +159,7 @@ export const ingredientQueries = {
         await tx.update(shoppingListItems).set({ name }).where(eq(shoppingListItems.ingredientId, id));
       }
       const result = await tx.update(ingredients)
-        .set({ ...(target ? {} : { name, key }), aisle: updates.aisle, pantry: updates.pantry, otherNames })
+        .set({ ...(target ? {} : { name, key }), aisle: updates.aisle, pantry: updates.freezer ? false : updates.pantry, freezer: updates.pantry && !updates.freezer ? false : updates.freezer, otherNames })
         .where(eq(ingredients.id, into.id))
         .returning();
       return result[0];

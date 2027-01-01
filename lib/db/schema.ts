@@ -20,6 +20,8 @@ export const ingredients = pgTable('ingredients', {
   aisle: varchar('aisle', { length: 50 }).notNull(),
   // Kept in the kitchen, so the shopping list asks before adding it.
   pantry: boolean('pantry').default(false).notNull(),
+  // Bought in bulk and frozen, so the shopping list leaves it out until the user runs low. Never set together with `pantry`.
+  freezer: boolean('freezer').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => [uniqueIndex('ingredients_user_key').on(table.userId, table.key)]);
 

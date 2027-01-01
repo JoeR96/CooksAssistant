@@ -150,11 +150,11 @@ export function createConnector(userId: string, site: string): McpServer {
     return text(view(recipe, await ingredientQueries.forRecipes([id])));
   }));
 
-  const viewIngredient = ({ name, otherNames, aisle, pantry }: Ingredient) => ({ name, other_names: otherNames, aisle, pantry });
+  const viewIngredient = ({ name, otherNames, aisle, pantry, freezer }: Ingredient) => ({ name, other_names: otherNames, aisle, pantry, freezer });
 
   server.registerTool("find_ingredients", {
     title: "Find ingredients",
-    description: "Lists the user's ingredient catalogue: each name, its other names, its shop aisle, whether it's a pantry item they keep in, and how many recipes use it.",
+    description: "Lists the user's ingredient catalogue: each name, its other names, its shop aisle, whether it's a pantry item they keep in or bought in bulk and frozen, and how many recipes use it.",
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, safely(async () => text((await ingredientQueries.list(userId)).map((entry) => ({ ...viewIngredient(entry), recipes: entry.recipes.length })))));
@@ -167,6 +167,7 @@ export function createConnector(userId: string, site: string): McpServer {
       name: z.string().trim().min(1).max(255).optional(),
       aisle: z.enum(AISLE_ORDER).optional(),
       pantry: z.boolean().optional().describe("True for things the user keeps in and doesn't buy every time. Only change it when they say so."),
+      freezer: z.boolean().optional().describe("True for things the user buys in bulk and keeps in the freezer, such as chicken breast. The shopping list leaves them out until the user says they have run out. Takes it out of the pantry. Only change it when they say so."),
       add_other_names: z.array(z.string().trim().min(1).max(255)).max(20).optional().describe("Other ways recipes write it"),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

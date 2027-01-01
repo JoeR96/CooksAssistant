@@ -91,9 +91,10 @@ export async function refreshCurrentShoppingList(userId: string): Promise<void> 
 
 export interface ShoppingItemView extends Pick<ShoppingListItem, 'id' | 'ingredientId' | 'name' | 'quantity' | 'checked' | 'fromPlan' | 'builtFor' | 'needed'> {
   recipes: string[];
-  /** From the catalogue. Null and false for things that aren't in it. */
+  /** From the catalogue. Null or false for things that aren't in it. */
   aisle: string | null;
   pantry: boolean;
+  freezer: boolean;
 }
 
 export interface ShoppingView {
@@ -127,6 +128,7 @@ export async function getShoppingView(userId: string): Promise<ShoppingView> {
       recipes: fromPlan && ingredientId ? [...(planned?.get(ingredientId)?.recipes.values() ?? [])] : [],
       aisle: (ingredientId && entries.get(ingredientId)?.aisle) || null,
       pantry: (ingredientId && entries.get(ingredientId)?.pantry) || false,
+      freezer: (ingredientId && entries.get(ingredientId)?.freezer) || false,
     })),
   };
 }
@@ -145,5 +147,5 @@ export async function addToShoppingList(userId: string, wanted: { text: string }
     name: found?.entry.name ?? ('text' in wanted ? wanted.text : ''),
     quantity: found?.amount ? formatAmounts([found.amount]) : null,
   });
-  return item && { ...item, recipes: [], aisle: found?.entry.aisle ?? null, pantry: found?.entry.pantry ?? false };
+  return item && { ...item, recipes: [], aisle: found?.entry.aisle ?? null, pantry: found?.entry.pantry ?? false, freezer: found?.entry.freezer ?? false };
 }
