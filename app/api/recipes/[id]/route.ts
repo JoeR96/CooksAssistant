@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/utils";
 import { recipeQueries } from "@/lib/db/queries";
+import { caloriesSchema, proteinSchema } from "@/lib/nutrition";
 import { servingsSchema } from "@/lib/servings";
 import { courseEnum } from "@/lib/db/schema";
 import { isForeignKeyError } from "@/lib/db/errors";
@@ -35,7 +36,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const userId = await requireAuth();
     const body = await request.json();
 
-    const { title, description, mealType, course, sweet, servings, ingredients, steps, tags, imageUrl } = body;
+    const { title, description, mealType, course, sweet, servings, calories, protein, ingredients, steps, tags, imageUrl } = body;
 
     const updatedRecipe = await recipeQueries.update(id, userId, {
       title,
@@ -44,6 +45,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       course: courseEnum.enumValues.find((value) => value === course),
       sweet: typeof sweet === "boolean" ? sweet : undefined,
       servings: servingsSchema.parse(servings),
+      calories: caloriesSchema.parse(calories),
+      protein: proteinSchema.parse(protein),
       ingredients,
       steps,
       tags: tags || [],

@@ -48,6 +48,10 @@ Claude can add recipes through a connector at `/mcp`. Each user sets it up once 
 
 The server only gets the title and description, because YouTube blocks it from reading transcripts. The method is often only spoken, so Claude reads the transcript itself if it has a browser, or asks the user to paste it. Claude can't watch the footage, so a video with neither a written recipe nor a transcript can't be imported.
 
+## Planning meals with Claude
+
+The same connector lets Claude read the meal plan, add saved recipes to it and take meals off. It can plan from today to 13 days ahead, and the shopping list follows. Recipes can hold calories and protein for one portion, and the plan adds them up for each day.
+
 ## Hosting
 
 The app runs on the VPS at `cooks-assistant.enjoeneer.dev`. Dokploy runs `deploy/docker-compose.yml`: the app, its own Postgres and a nightly backup.

@@ -399,13 +399,13 @@ export const mealPlanQueries = {
 export const plannedMealQueries = {
   /** Every meal the user has planned from one day to another, whichever Meal Plan holds it. Sides come last in their slot. */
   async listBetween(userId: string, startDate: string, endDate: string): Promise<PlannedMealWithTitle[]> {
-    const rows = await db.select({ meal: plannedMeals, title: recipes.title, course: recipes.course })
+    const rows = await db.select({ meal: plannedMeals, title: recipes.title, course: recipes.course, calories: recipes.calories, protein: recipes.protein })
       .from(plannedMeals)
       .innerJoin(mealPlans, eq(plannedMeals.mealPlanId, mealPlans.id))
       .innerJoin(recipes, eq(plannedMeals.recipeId, recipes.id))
       .where(and(eq(mealPlans.userId, userId), gte(plannedMeals.scheduledDate, startDate), lte(plannedMeals.scheduledDate, endDate)))
       .orderBy(asc(plannedMeals.scheduledDate), asc(plannedMeals.mealType), asc(recipes.course), asc(plannedMeals.createdAt));
-    return rows.map(({ meal, title, course }) => ({ ...meal, title, course }));
+    return rows.map(({ meal, ...recipe }) => ({ ...meal, ...recipe }));
   },
 
   async addMeal(planId: string, userId: string, meal: Omit<NewPlannedMeal, 'mealPlanId'>): Promise<PlannedMeal | null> {
@@ -445,16 +445,17 @@ export const plannedMealQueries = {
     return this.update(id, userId, { status });
   },
 
-  async remove(id: string, userId: string): Promise<boolean> {
+  /** Returns the removed meal, or null if it isn't the user's. */
+  async remove(id: string, userId: string): Promise<PlannedMeal | null> {
     const meal = await db.select({ meal: plannedMeals })
       .from(plannedMeals)
       .innerJoin(mealPlans, eq(plannedMeals.mealPlanId, mealPlans.id))
       .where(and(eq(plannedMeals.id, id), eq(mealPlans.userId, userId)))
       .limit(1);
-    if (!meal[0]) return false;
+    if (!meal[0]) return null;
 
     const result = await db.delete(plannedMeals).where(eq(plannedMeals.id, id)).returning();
-    return result.length > 0;
+    return result[0] ?? null;
   },
 };
 

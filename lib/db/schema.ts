@@ -36,6 +36,9 @@ export const recipes = pgTable('recipes', {
   sweet: boolean('sweet').default(false).notNull(),
   // How many the ingredients are for. Null when unknown, and then amounts can't be scaled.
   servings: integer('servings'),
+  // Kcal and grams of protein in one portion. Null when unknown.
+  calories: integer('calories'),
+  protein: integer('protein'),
   ingredients: json('ingredients').$type<string[]>().notNull(),
   steps: text('steps').notNull(),
   tags: json('tags').$type<string[]>().default([]),

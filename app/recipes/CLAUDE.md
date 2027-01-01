@@ -11,7 +11,7 @@ The template library. CRUD over the `recipes` table plus per-recipe notes. Recip
 
 ## Data
 
-- **`recipes`** — `title`, `description`, `mealType` (enum), `course` (enum: meal, main or side), `sweet` (boolean), `servings` (how many it feeds, null if unknown), `ingredients` (json string array), `steps` (text), `tags` (json string array), `imageUrl`, `sourceUrl` (the video it was imported from), `createdBy`, timestamps.
+- **`recipes`** — `title`, `description`, `mealType` (enum), `course` (enum: meal, main or side), `sweet` (boolean), `servings` (how many it feeds, null if unknown), `calories` and `protein` (for one portion, null if unknown), `ingredients` (json string array), `steps` (text), `tags` (json string array), `imageUrl`, `sourceUrl` (the video it was imported from), `createdBy`, timestamps.
 - **`recipe_notes`** — `text`, `imageUrl`, FK `recipeId`, `userId`, timestamps.
 - See `lib/db/schema.ts` for column definitions.
 

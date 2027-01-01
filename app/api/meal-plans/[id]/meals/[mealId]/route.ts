@@ -5,6 +5,7 @@ import { isDay } from '@/lib/dates';
 import { plannedMealQueries } from '@/lib/db/queries';
 import { mealTypeEnum, plannedMealStatusEnum } from '@/lib/db/schema';
 import { quickSidesSchema } from '@/lib/quick-sides';
+import { unplanMeals } from '@/lib/services/meal-planning';
 import { syncShoppingListAfterPlanChange } from '@/lib/services/shopping-list-generator';
 
 type Context = { params: Promise<{ id: string; mealId: string }> };
@@ -32,9 +33,8 @@ export async function PATCH(request: NextRequest, { params }: Context) {
 
 export async function DELETE(_request: NextRequest, { params }: Context) {
   const userId = await requireAuth();
-  const { id, mealId } = await params;
-  const ok = await plannedMealQueries.remove(mealId, userId);
-  if (!ok) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  await syncShoppingListAfterPlanChange(id, userId);
+  const { mealId } = await params;
+  const removed = await unplanMeals(userId, [mealId]);
+  if (removed.length === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
