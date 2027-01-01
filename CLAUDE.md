@@ -108,7 +108,7 @@ If Clerk changes its selectors, fall back to role-based locators: `getByLabel('E
 | `/recipes/new` | Create recipe (auth required) |
 | `/meal-plans` | Meal Plan list (auth required) |
 | `/meal-plans/[id]` | Meal Plan detail with Planned Meals (auth required) |
-| `/ingredients` | Ingredient catalogue and pantry items (auth required) |
+| `/ingredients` | Ingredient catalogue, pantry and freezer items (auth required) |
 | `/shopping-list` | Current shopping list, generated from a Meal Plan (auth required) |
 
 **Resetting test data**

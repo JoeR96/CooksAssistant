@@ -11,6 +11,7 @@ const updateSchema = z.object({
   name: z.string().trim().min(1).max(255),
   aisle: z.enum(AISLE_ORDER),
   pantry: z.boolean(),
+  freezer: z.boolean(),
 }).partial().refine((updates) => Object.keys(updates).length > 0);
 
 /** Returns the entry as it is now. A name another entry has merges the two, so the id can differ from the one asked for. */

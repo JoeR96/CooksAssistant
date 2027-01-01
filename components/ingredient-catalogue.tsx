@@ -14,28 +14,36 @@ import { useToast } from "./toast";
 
 const usedIn = ({ recipes }: CatalogueEntry) => (recipes.length === 0 ? "Not in a recipe" : `In ${recipes.length} recipe${recipes.length === 1 ? "" : "s"}`);
 
-export function IngredientCatalogue({ initialEntries, pantryOnly }: { initialEntries: CatalogueEntry[]; pantryOnly: boolean }) {
+/** Where the user keeps something, so that it isn't bought every time. It's in one place or the other. */
+const PLACES = [
+  { place: "pantry", label: "Pantry", described: "a pantry item" },
+  { place: "freezer", label: "Freezer", described: "in the freezer" },
+] as const;
+type Place = (typeof PLACES)[number]["place"];
+type Show = "all" | Place;
+
+export function IngredientCatalogue({ initialEntries, initialShow }: { initialEntries: CatalogueEntry[]; initialShow: Show }) {
   const { addToast } = useToast();
   const [entries, setEntries] = useState(initialEntries);
   const [search, setSearch] = useState("");
-  const [onlyPantry, setOnlyPantry] = useState(pantryOnly);
+  const [show, setShow] = useState<Show>(initialShow);
   const [editing, setEditing] = useState<CatalogueEntry | null>(null);
 
   useEffect(() => setEntries(initialEntries), [initialEntries]);
 
   const words = search.trim().toLowerCase();
   const shown = entries.filter((entry) =>
-    (!onlyPantry || entry.pantry) && (!words || [entry.name, ...entry.otherNames].some((name) => name.toLowerCase().includes(words))));
+    (show === "all" || entry[show]) && (!words || [entry.name, ...entry.otherNames].some((name) => name.toLowerCase().includes(words))));
   const groups = AISLE_ORDER.map((aisle) => ({ aisle, entries: shown.filter((entry) => entry.aisle === aisle) })).filter((group) => group.entries.length > 0);
 
-  const setPantry = async (entry: CatalogueEntry) => {
-    const pantry = !entry.pantry;
-    const change = (value: boolean) => setEntries((all) => all.map((one) => (one.id === entry.id ? { ...one, pantry: value } : one)));
-    change(pantry);
+  const flip = async (entry: CatalogueEntry, place: Place) => {
+    const kept = !entry[place];
+    const change = (marks: Pick<CatalogueEntry, Place>) => setEntries((all) => all.map((one) => (one.id === entry.id ? { ...one, ...marks } : one)));
+    change({ pantry: kept && place === "pantry", freezer: kept && place === "freezer" });
     try {
-      await sendJson(`/api/ingredients/${entry.id}`, "PATCH", { pantry });
+      await sendJson(`/api/ingredients/${entry.id}`, "PATCH", { [place]: kept });
     } catch {
-      change(!pantry);
+      change({ pantry: entry.pantry, freezer: entry.freezer });
       addToast({ type: "error", title: `Couldn't save ${entry.name}. Check your connection.` });
     }
   };
@@ -54,7 +62,7 @@ export function IngredientCatalogue({ initialEntries, pantryOnly }: { initialEnt
       const entry = await sendJson<Ingredient>("/api/ingredients", "POST", { name: search.trim() });
       if (entries.some((one) => one.id === entry.id)) addToast({ type: "success", title: `You already have this as ${entry.name}` });
       else setEntries((all) => [...all, { ...entry, recipes: [] }].sort((a, b) => a.name.localeCompare(b.name)));
-      setOnlyPantry(false);
+      setShow("all");
       setSearch(entry.name);
     } catch {
       addToast({ type: "error", title: "Couldn't add that. Try again." });
@@ -81,27 +89,27 @@ export function IngredientCatalogue({ initialEntries, pantryOnly }: { initialEnt
             },
           }}
         />
-        {([[false, `All ${entries.length}`], [true, `Pantry ${entries.filter((entry) => entry.pantry).length}`]] as const).map(([value, label]) => (
+        {[{ value: "all" as Show, label: `All ${entries.length}` }, ...PLACES.map(({ place, label }) => ({ value: place as Show, label: `${label} ${entries.filter((entry) => entry[place]).length}` }))].map(({ value, label }) => (
           <Chip
-            key={label}
+            key={value}
             label={label}
-            onClick={() => setOnlyPantry(value)}
-            aria-pressed={onlyPantry === value}
-            variant={onlyPantry === value ? "filled" : "outlined"}
-            color={onlyPantry === value ? "primary" : "default"}
+            onClick={() => setShow(value)}
+            aria-pressed={show === value}
+            variant={show === value ? "filled" : "outlined"}
+            color={show === value ? "primary" : "default"}
             sx={{ height: 48, borderRadius: "24px", px: 0.5, fontSize: "0.9375rem", fontWeight: 500 }}
           />
         ))}
       </Box>
       <Typography color="text.secondary" sx={{ mb: 2.5, fontSize: "0.9375rem" }}>
-        Tap Pantry on things you keep in. Your shopping list asks about them instead of adding them every time.
+        Tap Pantry on things you keep in, or Freezer on things you bought in bulk. Your shopping list leaves them out until you say you&rsquo;ve run out.
       </Typography>
 
       {words && !entries.some((entry) => [entry.name, ...entry.otherNames].some((name) => nameKey(name) === nameKey(search))) && (
         <Button variant="outlined" onClick={create} sx={{ mb: 2.5, minHeight: 44 }}>Add &ldquo;{search.trim()}&rdquo;</Button>
       )}
       {shown.length === 0 && !words && (
-        <Typography>{onlyPantry ? "Nothing is marked as a pantry item yet." : "Add a recipe and its ingredients show up here."}</Typography>
+        <Typography>{show !== "all" ? `Nothing is marked as ${show === "pantry" ? "a pantry item" : "in the freezer"} yet.` : "Add a recipe and its ingredients show up here."}</Typography>
       )}
 
       <Box sx={{ columnCount: { xs: 1, md: 2 }, columnGap: 5 }}>
@@ -114,16 +122,19 @@ export function IngredientCatalogue({ initialEntries, pantryOnly }: { initialEnt
                   <Typography sx={{ overflowWrap: "anywhere" }}>{entry.name}</Typography>
                   <Typography sx={{ fontSize: "0.8125rem", color: "text.secondary" }}>{usedIn(entry)}</Typography>
                 </ButtonBase>
-                <ButtonBase
-                  aria-pressed={entry.pantry}
-                  aria-label={`${entry.name} is a pantry item`}
-                  onClick={() => setPantry(entry)}
-                  sx={{ height: 44, px: 0.5, fontFamily: "inherit" }}
-                >
-                  <Box component="span" sx={{ px: 1.25, py: 0.5, borderRadius: "16px", border: 1, borderColor: entry.pantry ? "primary.main" : "divider", bgcolor: entry.pantry ? "primary.main" : "transparent", color: entry.pantry ? "primary.contrastText" : "text.secondary", fontSize: "0.8125rem", fontWeight: 600 }}>
-                    Pantry
-                  </Box>
-                </ButtonBase>
+                {PLACES.map(({ place, label, described }) => (
+                  <ButtonBase
+                    key={place}
+                    aria-pressed={entry[place]}
+                    aria-label={`${entry.name} is ${described}`}
+                    onClick={() => flip(entry, place)}
+                    sx={{ height: 44, px: 0.5, fontFamily: "inherit" }}
+                  >
+                    <Box component="span" sx={{ px: 1.25, py: 0.5, borderRadius: "16px", border: 1, borderColor: entry[place] ? "primary.main" : "divider", bgcolor: entry[place] ? "primary.main" : "transparent", color: entry[place] ? "primary.contrastText" : "text.secondary", fontSize: "0.8125rem", fontWeight: 600 }}>
+                      {label}
+                    </Box>
+                  </ButtonBase>
+                ))}
                 <IconButton aria-label={`Add ${entry.name} to the shopping list`} onClick={() => buy(entry)} sx={{ width: 44, height: 44 }}><AddShoppingCart fontSize="small" /></IconButton>
               </Box>
             ))}
