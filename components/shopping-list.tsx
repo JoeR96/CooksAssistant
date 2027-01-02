@@ -3,7 +3,7 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { Box, Button, ButtonBase, Card, Checkbox, Collapse, Container, IconButton, LinearProgress, TextField, Typography } from "@mui/material";
-import { Close, ExpandMore, RestaurantMenu } from "@mui/icons-material";
+import { Add, Close, ExpandMore, RestaurantMenu } from "@mui/icons-material";
 import { sendJson } from "@/lib/api-client";
 import { shoppingListText } from "@/lib/shopping/export";
 import { ShoppingListExport } from "./shopping-list-export";
@@ -27,9 +27,9 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
 
   const lines = shoppingLines(items);
   const toBuy = lines.filter(isToBuy);
-  const basket = lines.filter((line) => line.checked);
-  const pantry = lines.filter((line) => line.pantry);
-  const freezer = lines.filter((line) => line.freezer);
+  const got = lines.filter((line) => line.checked);
+  const pantry = lines.filter((line) => line.pantry && !line.needed);
+  const freezer = lines.filter((line) => line.freezer && !line.needed);
   const groups = [...AISLE_ORDER, ADDED]
     .map((aisle) => ({ aisle, lines: toBuy.filter((line) => (line.aisle ?? ADDED) === aisle) }))
     .filter((group) => group.lines.length > 0);
@@ -91,22 +91,25 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
         </Box>
         {line.quantity && <Typography sx={{ flexShrink: 0, maxWidth: 120, textAlign: "right", fontSize: "0.9375rem", color: "text.secondary" }}>{line.quantity}</Typography>}
       </Box>
-      {line.ownIds.length > 0 && (
-        <IconButton aria-label={`Remove ${line.name}`} onClick={() => remove(line)} sx={{ width: 44, height: 44 }}><Close fontSize="small" /></IconButton>
+      {(line.ownIds.length > 0 || ((line.pantry || line.freezer) && line.needed)) && (
+        <IconButton aria-label={`Take ${line.name} off the list`} onClick={() => (line.ownIds.length > 0 ? remove(line) : setNeeded(line, false))} sx={{ width: 44, height: 44 }}><Close fontSize="small" /></IconButton>
       )}
     </Box>
   );
   const heading = { fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.125rem" };
-  const total = toBuy.length + basket.length;
-  const flipNeeded = (line: ShoppingLine) => flip(line.ids, "needed", !line.needed, line.name);
+  const total = toBuy.length + got.length;
+  /** Moves a pantry or freezer item onto the list, or back to where it is kept. */
+  const setNeeded = (line: ShoppingLine, needed: boolean) => flip(line.ids, "needed", needed, line.name);
+  const need = (line: ShoppingLine) => setNeeded(line, true);
 
   return (
     <Container maxWidth="lg" sx={{ pt: 1, pb: 4 }}>
       {total > 0 && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
           <Box sx={{ flex: 1 }}>
-            <Typography aria-live="polite" sx={{ mb: 1, fontWeight: 600 }}>{toBuy.length === 0 ? "All done" : `${toBuy.length} left to buy`}</Typography>
-            <LinearProgress variant="determinate" aria-label="Shopping progress" value={(basket.length / total) * 100} sx={{ height: 8, borderRadius: 4 }} />
+            <Typography aria-live="polite" sx={{ fontWeight: 600 }}>{toBuy.length === 0 ? "All done" : `${toBuy.length} left to buy`}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Tick things off once you&rsquo;ve got them</Typography>
+            <LinearProgress variant="determinate" aria-label="Shopping progress" value={(got.length / total) * 100} sx={{ height: 8, borderRadius: 4 }} />
           </Box>
           {toBuy.length > 0 && <ShoppingListExport text={shoppingListText(groups.flatMap((group) => group.lines))} />}
         </Box>
@@ -138,12 +141,12 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
       />
 
       {pantry.length > 0 && (
-        <KeptPanel title={`Check your pantry for ${countOf(pantry)}`} lines={pantry} onFlip={flipNeeded}>
+        <KeptPanel title={`Already in your pantry: ${countOf(pantry)}`} lines={pantry} onNeed={need}>
           <Button component={Link} href="/ingredients?show=pantry" sx={{ minHeight: 44 }}>Change pantry items</Button>
         </KeptPanel>
       )}
       {freezer.length > 0 && (
-        <KeptPanel title={`In your freezer: ${countOf(freezer)}`} lines={freezer} showAmounts onFlip={flipNeeded}>
+        <KeptPanel title={`Already in your freezer: ${countOf(freezer)}`} lines={freezer} showAmounts onNeed={need}>
           <Button component={Link} href="/ingredients?show=freezer" sx={{ minHeight: 44 }}>Change freezer items</Button>
         </KeptPanel>
       )}
@@ -165,23 +168,22 @@ export function ShoppingList({ initialItems }: { initialItems: ShoppingItemView[
         ))}
       </Box>
 
-      {basket.length > 0 && (
-        <Box component="section" aria-label="In the basket">
+      {got.length > 0 && (
+        <Box component="section" aria-label="Got it">
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <Typography component="h2" sx={heading}>In the basket ({basket.length})</Typography>
-            <Button onClick={() => flip(basket.flatMap((line) => line.ids), "checked", false, "that")} sx={{ minHeight: 44 }}>Untick all</Button>
+            <Typography component="h2" sx={heading}>Got it ({got.length})</Typography>
+            <Button onClick={() => flip(got.flatMap((line) => line.ids), "checked", false, "that")} sx={{ minHeight: 44 }}>Untick all</Button>
           </Box>
-          <Box sx={{ opacity: 0.7, columnCount: { xs: 1, md: 2, lg: 3 }, columnGap: 5, "& > *": { breakInside: "avoid" } }}>{basket.map(row)}</Box>
+          <Box sx={{ opacity: 0.7, columnCount: { xs: 1, md: 2, lg: 3 }, columnGap: 5, "& > *": { breakInside: "avoid" } }}>{got.map(row)}</Box>
         </Box>
       )}
     </Container>
   );
 }
 
-/** Planned things the user already has, closed until opened. Tapping one puts it on the list. */
-function KeptPanel({ title, lines, showAmounts = false, onFlip, children }: { title: string; lines: ShoppingLine[]; showAmounts?: boolean; onFlip: (line: ShoppingLine) => void; children: ReactNode }) {
+/** Planned things the user already has, closed until opened. Adding one moves it from here to the list. */
+function KeptPanel({ title, lines, showAmounts = false, onNeed, children }: { title: string; lines: ShoppingLine[]; showAmounts?: boolean; onNeed: (line: ShoppingLine) => void; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const needed = lines.filter((line) => line.needed).length;
   return (
     <Card sx={{ mb: 2 }}>
       <ButtonBase
@@ -191,7 +193,7 @@ function KeptPanel({ title, lines, showAmounts = false, onFlip, children }: { ti
       >
         <Box sx={{ flex: 1 }}>
           <Typography sx={{ fontWeight: 600 }}>{title}</Typography>
-          <Typography variant="body2" color="text.secondary">{needed > 0 ? `${needed} added to the list` : "Tap any you have run out of"}</Typography>
+          <Typography variant="body2" color="text.secondary">Only add what you&rsquo;ve run out of</Typography>
         </Box>
         <ExpandMore sx={{ transform: open ? "rotate(180deg)" : "none" }} />
       </ButtonBase>
@@ -200,10 +202,11 @@ function KeptPanel({ title, lines, showAmounts = false, onFlip, children }: { ti
           {lines.map((line) => (
             <ButtonBase
               key={line.key}
-              aria-pressed={line.needed}
-              onClick={() => onFlip(line)}
-              sx={{ minHeight: 44, px: 1.75, borderRadius: "22px", border: 1, borderColor: line.needed ? "primary.main" : "divider", bgcolor: line.needed ? "primary.main" : "transparent", color: line.needed ? "primary.contrastText" : "text.primary", fontFamily: "inherit", fontSize: "0.9375rem", fontWeight: 500 }}
+              aria-label={`Add ${line.name} to the list`}
+              onClick={() => onNeed(line)}
+              sx={{ minHeight: 44, pl: 1.25, pr: 1.75, gap: 0.75, borderRadius: "22px", border: 1, borderColor: "divider", color: "text.primary", fontFamily: "inherit", fontSize: "0.9375rem", fontWeight: 500 }}
             >
+              <Add fontSize="small" sx={{ color: "primary.main" }} />
               {line.name}{showAmounts && line.quantity && ` · ${line.quantity}`}
             </ButtonBase>
           ))}
