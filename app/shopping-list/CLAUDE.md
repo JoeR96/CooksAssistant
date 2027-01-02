@@ -24,7 +24,7 @@ Planned items, Built Meals and typed items keep their own rows, because each is 
 ## Pages
 
 - `app/shopping-list/page.tsx` — current list grouped by aisle. The aisle comes from the catalogue, which starts with a guess from `lib/shopping/aisles.ts`.
-- Pantry items that come only from the plan sit in one "Check your pantry" panel until marked `needed`. Freezer items (bought in bulk) do the same in an "In your freezer" panel, with the amount to take out. Ticked lines move to "In the basket". `isToBuy` decides what is left.
+- Pantry items that come only from the plan sit in one "Already in your pantry" panel. Adding one marks it `needed` and moves it to the list, and the cross on its row moves it back. Freezer items (bought in bulk) do the same in an "Already in your freezer" panel, with the amount to take out. A tick only ever means "got it", whether bought or found at home, and ticked lines move to "Got it". `isToBuy` decides what is left.
 - The share button sends what is still to buy as plain text, one item per line and in aisle order (`lib/shopping/export.ts`), so Notes on iPhone can turn it into a checklist.
 
 ## API
