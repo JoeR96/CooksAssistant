@@ -5,6 +5,7 @@ import { aisleFor } from '@/lib/shopping/aisles';
 import { isCupboard } from '@/lib/shopping/cupboard';
 import { itemKey } from '@/lib/shopping/lines';
 import { addQuantities, formatAmounts, needsMore } from '@/lib/shopping/quantities';
+import { portionNutrition } from '@/lib/recipe-nutrition';
 import { db } from './index';
 import { ingredients, recipeIngredients, recipes, recipeNotes, mealPlans, plannedMeals, shoppingLists, shoppingListItems, connectorKeys } from './schema';
 import {
@@ -135,7 +136,7 @@ export const ingredientQueries = {
    * shopping items move over, and its names are remembered, so the duplicate doesn't come back.
    * Marking it as kept in the freezer takes it out of the pantry, and the other way round.
    */
-  async update(id: string, userId: string, updates: Partial<Pick<Ingredient, 'name' | 'aisle' | 'pantry' | 'freezer' | 'otherNames'>>): Promise<Ingredient | null> {
+  async update(id: string, userId: string, updates: Partial<Pick<Ingredient, 'name' | 'aisle' | 'pantry' | 'freezer' | 'otherNames' | 'label'>>): Promise<Ingredient | null> {
     return db.transaction(async (tx) => {
       const all = await entriesOf(tx, userId).for('update');
       const entry = all.find((one) => one.id === id);
@@ -159,7 +160,7 @@ export const ingredientQueries = {
         await tx.update(shoppingListItems).set({ name }).where(eq(shoppingListItems.ingredientId, id));
       }
       const result = await tx.update(ingredients)
-        .set({ ...(target ? {} : { name, key }), aisle: updates.aisle, pantry: updates.freezer ? false : updates.pantry, freezer: updates.pantry && !updates.freezer ? false : updates.freezer, otherNames })
+        .set({ ...(target ? {} : { name, key }), aisle: updates.aisle, pantry: updates.freezer ? false : updates.pantry, freezer: updates.pantry && !updates.freezer ? false : updates.freezer, otherNames, label: updates.label === undefined ? into.label ?? entry.label : updates.label })
         .where(eq(ingredients.id, into.id))
         .returning();
       return result[0];
@@ -398,15 +399,23 @@ export const mealPlanQueries = {
 };
 
 export const plannedMealQueries = {
-  /** Every meal the user has planned from one day to another, whichever Meal Plan holds it. Sides come last in their slot. */
+  /**
+   * Every meal the user has planned from one day to another, whichever Meal Plan holds it. Sides come last in their slot.
+   * Calories and protein the recipe doesn't have are worked out from its ingredients where they can be.
+   */
   async listBetween(userId: string, startDate: string, endDate: string): Promise<PlannedMealWithTitle[]> {
-    const rows = await db.select({ meal: plannedMeals, title: recipes.title, course: recipes.course, calories: recipes.calories, protein: recipes.protein })
+    const rows = await db.select({ meal: plannedMeals, recipe: recipes })
       .from(plannedMeals)
       .innerJoin(mealPlans, eq(plannedMeals.mealPlanId, mealPlans.id))
       .innerJoin(recipes, eq(plannedMeals.recipeId, recipes.id))
       .where(and(eq(mealPlans.userId, userId), gte(plannedMeals.scheduledDate, startDate), lte(plannedMeals.scheduledDate, endDate)))
       .orderBy(asc(plannedMeals.scheduledDate), asc(plannedMeals.mealType), asc(recipes.course), asc(plannedMeals.createdAt));
-    return rows.map(({ meal, ...recipe }) => ({ ...meal, ...recipe }));
+    const unknown = new Set(rows.filter(({ recipe }) => recipe.calories === null && recipe.protein === null).map(({ recipe }) => recipe.id));
+    const links = await ingredientQueries.forRecipes([...unknown]);
+    return rows.map(({ meal, recipe }) => {
+      const { calories, protein } = portionNutrition(recipe, links.filter((link) => link.recipeId === recipe.id));
+      return { ...meal, title: recipe.title, course: recipe.course, calories, protein };
+    });
   },
 
   async addMeal(planId: string, userId: string, meal: Omit<NewPlannedMeal, 'mealPlanId'>): Promise<PlannedMeal | null> {

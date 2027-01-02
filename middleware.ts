@@ -1,4 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
 // Routes that require authentication. Checked BEFORE public matchers so that
 // e.g. /recipes/new isn't accidentally treated as public via /recipes.
@@ -22,7 +23,7 @@ const isPublicRoute = createRouteMatcher([
   '/recipes/:id/cook',
 ]);
 
-export default clerkMiddleware(async (auth, request) => {
+const withClerk = clerkMiddleware(async (auth, request) => {
   if (isProtectedRoute(request)) {
     await auth.protect();
     return;
@@ -38,6 +39,22 @@ export default clerkMiddleware(async (auth, request) => {
     }
   }
 });
+
+const RECIPE_PAGE = /^\/recipes\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * Apps that import a recipe from its link don't run JavaScript or keep cookies. Clerk sends them off to its own
+ * site and the normal page is empty without JavaScript, so they get a plain one. Browsers always send Sec-Fetch-Mode.
+ */
+export default function middleware(request: NextRequest, event: NextFetchEvent) {
+  const isReader = ["GET", "HEAD"].includes(request.method) && !request.headers.has("sec-fetch-mode") && !request.headers.has("rsc") && !request.cookies.has("__client_uat");
+  if (isReader && RECIPE_PAGE.test(request.nextUrl.pathname)) {
+    const plain = request.nextUrl.clone();
+    plain.pathname += "/plain";
+    return NextResponse.rewrite(plain);
+  }
+  return withClerk(request, event);
+}
 
 export const config = {
   matcher: [

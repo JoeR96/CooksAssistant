@@ -1,7 +1,11 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { RecipeDetailClient } from "@/components/recipe-detail-client";
 import { recipeIngredientLines } from "@/lib/recipe-ingredients";
+import { portionNutrition } from "@/lib/recipe-nutrition";
+import { markupJson, recipeMarkup } from "@/lib/recipe-page";
 import { getUserId } from "@/lib/auth/utils";
+import { siteAddress } from "@/lib/connector/site";
 import { ingredientQueries, recipeQueries } from "@/lib/db/queries";
 
 interface RecipePageProps {
@@ -27,6 +31,11 @@ export default async function RecipePage({ params }: RecipePageProps) {
     notFound();
   }
 
-  const ingredients = recipeIngredientLines(recipe.ingredients, await ingredientQueries.forRecipes([recipe.id]));
-  return <RecipeDetailClient recipe={recipe} ingredients={ingredients} userId={userId} />;
+  const links = await ingredientQueries.forRecipes([recipe.id]);
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: markupJson(recipeMarkup(recipe, links, siteAddress(await headers()))) }} />
+      <RecipeDetailClient recipe={recipe} ingredients={recipeIngredientLines(recipe.ingredients, links)} nutrition={portionNutrition(recipe, links)} userId={userId} />
+    </>
+  );
 }

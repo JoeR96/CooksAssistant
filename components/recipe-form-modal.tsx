@@ -183,7 +183,7 @@ export function RecipeFormModal({ open, onClose, recipe, isEditing = false }: Re
                 slotProps={{ htmlInput: { inputMode: "numeric" } }}
               />
             </Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>For one portion. Your plan adds them up for each day.</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>For one portion. Your plan adds them up for each day. Leave both empty to have them worked out from the ingredients.</Typography>
           </Box>
           <TextField
             fullWidth

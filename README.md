@@ -52,6 +52,10 @@ The server only gets the title and description, because YouTube blocks it from r
 
 The same connector lets Claude read the meal plan, add saved recipes to it and take meals off. It can plan from today to 13 days ahead, and the shopping list follows. Recipes can hold calories and protein for one portion, and the plan adds them up for each day.
 
+## Recipes in MacroFactor
+
+MacroFactor can import a recipe from its link (Create recipe, then Import from Link). Importers don't run JavaScript or sign in, so `middleware.ts` gives anything that isn't a browser a plain page at the recipe's normal address, with schema.org markup for the ingredients, servings, method and macros (`lib/recipe-page.ts`). Counted ingredients are given in grams there, such as "227g sirloin steak".
+
 ## Hosting
 
 The app runs on the VPS at `cooks-assistant.enjoeneer.dev`. Dokploy runs `deploy/docker-compose.yml`: the app, its own Postgres and a nightly backup.

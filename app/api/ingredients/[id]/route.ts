@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/utils';
 import { isForeignKeyError } from '@/lib/db/errors';
 import { ingredientQueries } from '@/lib/db/queries';
+import { labelSchema } from '@/lib/nutrition';
 import { AISLE_ORDER } from '@/lib/shopping/aisles';
 
 type Context = { params: Promise<{ id: string }> };
@@ -12,6 +13,7 @@ const updateSchema = z.object({
   aisle: z.enum(AISLE_ORDER),
   pantry: z.boolean(),
   freezer: z.boolean(),
+  label: labelSchema.nullable(),
 }).partial().refine((updates) => Object.keys(updates).length > 0);
 
 /** Returns the entry as it is now. A name another entry has merges the two, so the id can differ from the one asked for. */

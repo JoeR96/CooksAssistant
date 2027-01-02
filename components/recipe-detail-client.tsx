@@ -24,6 +24,7 @@ import { courseSuffix } from "@/lib/courses";
 import type { RecipeIngredientLine } from "@/lib/recipe-ingredients";
 import { mealTypeInfo } from "@/lib/meal-types";
 import { nutritionLabel } from "@/lib/nutrition";
+import type { PortionNutrition } from "@/lib/recipe-nutrition";
 import { AddToPlanButton } from "./add-to-plan-button";
 import { DeleteRecipeButton } from "./delete-recipe-button";
 import { DesktopNav } from "./mobile-nav";
@@ -33,10 +34,11 @@ import { RecipeFormModal } from "./recipe-form-modal";
 interface RecipeDetailClientProps {
   recipe: Recipe;
   ingredients: RecipeIngredientLine[];
+  nutrition: PortionNutrition;
   userId: string | null;
 }
 
-export function RecipeDetailClient({ recipe, ingredients, userId }: RecipeDetailClientProps) {
+export function RecipeDetailClient({ recipe, ingredients, nutrition, userId }: RecipeDetailClientProps) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   
   const steps = readMethod(recipe.steps ?? '');
@@ -88,7 +90,7 @@ export function RecipeDetailClient({ recipe, ingredients, userId }: RecipeDetail
             <Typography sx={{ mt: 2, color: '#e6e4da' }}>
               {meal.label}{courseSuffix(recipe.course)}{recipe.servings && ` · Serves ${recipe.servings}`} · {ingredients.length} ingredient{ingredients.length !== 1 ? 's' : ''} · {steps.length} step{steps.length !== 1 ? 's' : ''}
             </Typography>
-            {nutritionLabel(recipe) && <Typography sx={{ mt: 0.5, color: '#e6e4da' }}>{nutritionLabel(recipe)} a portion</Typography>}
+            {nutritionLabel(nutrition) && <Typography sx={{ mt: 0.5, color: '#e6e4da' }}>{nutritionLabel(nutrition)} a portion{nutrition.workedOut && ', worked out from the ingredients'}</Typography>}
             {recipe.description && (
               <Typography sx={{ mt: 1.5, maxWidth: 640 }}>{recipe.description}</Typography>
             )}

@@ -1,5 +1,17 @@
 import { pgTable, uuid, varchar, text, json, timestamp, boolean, pgEnum, integer, date, doublePrecision, index, uniqueIndex } from "drizzle-orm/pg-core";
 
+/** Figures for 100g of the product the user buys. */
+export interface IngredientLabel {
+  /** Such as "MyProtein Impact Whey". */
+  product?: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  /** Grams in one scoop. */
+  scoop?: number;
+}
+
 // Enums
 export const mealTypeEnum = pgEnum('meal_type', ['breakfast', 'lunch', 'dinner', 'snack', 'other']);
 export const courseEnum = pgEnum('course', ['meal', 'main', 'side']);
@@ -22,6 +34,8 @@ export const ingredients = pgTable('ingredients', {
   pantry: boolean('pantry').default(false).notNull(),
   // Bought in bulk and frozen, so the shopping list leaves it out until the user runs low. Never set together with `pantry`.
   freezer: boolean('freezer').default(false).notNull(),
+  // What the packet says, for food whose brand matters, such as protein powder. Null uses the usual figures in `lib/ingredients/figures.ts`.
+  label: json('label').$type<IngredientLabel>(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => [uniqueIndex('ingredients_user_key').on(table.userId, table.key)]);
 
