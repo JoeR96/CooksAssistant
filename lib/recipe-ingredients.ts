@@ -18,8 +18,9 @@ export function recipeIngredientLines(lines: string[], links: RecipeIngredient[]
   for (const link of links) byEntry.set(link.ingredientId, [...(byEntry.get(link.ingredientId) ?? []), link]);
   return [...byEntry.values()].map((parts) => {
     const amountOf = ({ amount, unit }: RecipeIngredient) => (amount === null ? [] : [{ amount, unit }]);
+    const product = parts[0].ingredient.label?.product;
     return {
-      name: parts[0].ingredient.name,
+      name: parts[0].ingredient.name + (product ? ` (${product})` : ""),
       total: formatForCooking(parts.flatMap(amountOf)),
       uses: parts.length === 1
         ? [parts[0].note ?? ""].filter(Boolean)

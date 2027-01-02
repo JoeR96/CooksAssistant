@@ -18,6 +18,17 @@ export const proteinField = amount(MAX_PROTEIN);
 export const caloriesSchema = caloriesField.nullish().catch(undefined);
 export const proteinSchema = proteinField.nullish().catch(undefined);
 
+const per100g = z.number().min(0).max(100);
+/** Label figures for 100g of a product. See `ingredients.label`. */
+export const labelSchema = z.object({
+  product: z.string().trim().min(1).max(100).optional(),
+  calories: z.number().min(0).max(900),
+  protein: per100g,
+  carbs: per100g,
+  fat: per100g,
+  scoop: z.number().positive().max(500).optional(),
+});
+
 export interface NutritionTotal {
   calories: number;
   protein: number;
@@ -35,6 +46,6 @@ export function totalNutrition(meals: Pick<PlannedMealWithTitle, "calories" | "p
   };
 }
 
-/** "484 kcal · 49g protein", with only what is known. Empty when nothing is. */
-export const nutritionLabel = ({ calories, protein }: Nutrition) =>
-  [calories !== null && `${calories.toLocaleString("en-GB")} kcal`, protein !== null && `${protein}g protein`].filter(Boolean).join(" · ");
+/** "484 kcal · 49g protein · 52g carbs · 9g fat", with only what is known. Empty when nothing is. */
+export const nutritionLabel = ({ calories, protein, carbs = null, fat = null }: Nutrition & { carbs?: number | null; fat?: number | null }) =>
+  [calories !== null && `${calories.toLocaleString("en-GB")} kcal`, protein !== null && `${protein}g protein`, carbs !== null && `${carbs}g carbs`, fat !== null && `${fat}g fat`].filter(Boolean).join(" · ");

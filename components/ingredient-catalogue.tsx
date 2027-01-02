@@ -9,6 +9,8 @@ import { sendJson } from "@/lib/api-client";
 import type { CatalogueEntry } from "@/lib/db/queries";
 import type { Ingredient } from "@/lib/db/types";
 import { nameKey } from "@/lib/ingredients";
+import { standardFigures } from "@/lib/ingredients/figures";
+import { labelSchema } from "@/lib/nutrition";
 import { AISLE_ORDER } from "@/lib/shopping/aisles";
 import { useToast } from "./toast";
 
@@ -147,10 +149,19 @@ export function IngredientCatalogue({ initialEntries, initialShow }: { initialEn
   );
 }
 
+const LABEL_FIELDS = [
+  { field: "calories", label: "Calories (kcal)" },
+  { field: "protein", label: "Protein (g)" },
+  { field: "carbs", label: "Carbs (g)" },
+  { field: "fat", label: "Fat (g)" },
+] as const;
+
 function EditIngredient({ entry, all, onClose }: { entry: CatalogueEntry; all: CatalogueEntry[]; onClose: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(entry.name);
   const [aisle, setAisle] = useState(entry.aisle);
+  const [label, setLabel] = useState(() => Object.fromEntries(["product", "scoop", ...LABEL_FIELDS.map(({ field }) => field)].map((field) => [field, entry.label?.[field as keyof typeof entry.label]?.toString() ?? ""])));
+  const typical = standardFigures(entry.name);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const same = name.trim() ? all.find((one) => one.id !== entry.id && one.key === nameKey(name)) : undefined;
@@ -169,7 +180,11 @@ function EditIngredient({ entry, all, onClose }: { entry: CatalogueEntry; all: C
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return setError("Add a name to save.");
-    send("PATCH", same ? { name: same.name } : { name: name.trim(), aisle });
+    if (same) return send("PATCH", { name: same.name });
+    const filled = Object.entries(label).filter(([, value]) => value.trim());
+    const read = labelSchema.safeParse(Object.fromEntries(filled.map(([field, value]) => [field, field === "product" ? value : Number(value.replace(",", "."))])));
+    if (filled.length > 0 && !read.success) return setError("Fill in all four figures for 100g, or clear them all to use typical ones.");
+    send("PATCH", { name: name.trim(), aisle, label: filled.length > 0 ? read.data : null });
   };
 
   return (
@@ -188,6 +203,26 @@ function EditIngredient({ entry, all, onClose }: { entry: CatalogueEntry; all: C
             <TextField select label="Aisle" value={aisle} onChange={(event) => setAisle(event.target.value)}>
               {AISLE_ORDER.map((one) => <MenuItem key={one} value={one}>{one}</MenuItem>)}
             </TextField>
+          )}
+          {!same && (
+            <Box>
+              <Typography sx={{ fontWeight: 600 }}>Nutrition for 100g</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                {typical ? "Uses the typical figures shown. Copy the packet only if the brand matters, such as for protein powder." : "There are no typical figures for this, so copy them from the packet."}
+              </Typography>
+              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1.5 }}>
+                {[...LABEL_FIELDS, { field: "product", label: "Product name" } as const, { field: "scoop", label: "One scoop (g)" } as const].map(({ field, label: text }) => (
+                  <TextField
+                    key={field}
+                    label={text}
+                    value={label[field]}
+                    placeholder={(field === "product" ? undefined : field === "scoop" ? typical?.weights.scoop : typical?.[field])?.toString()}
+                    onChange={(event) => { setLabel((current) => ({ ...current, [field]: event.target.value })); setError(""); }}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: field === "product" ? { maxLength: 100 } : { inputMode: "decimal", maxLength: 7 } }}
+                  />
+                ))}
+              </Box>
+            </Box>
           )}
           {entry.otherNames.length > 0 && <Typography variant="body2" color="text.secondary">Also written as {entry.otherNames.join(", ")}</Typography>}
           {entry.recipes.length > 0 && (

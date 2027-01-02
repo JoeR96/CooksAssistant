@@ -78,6 +78,13 @@
       "when": 1798809966181,
       "tag": "0010_ingredient_freezer",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798907717508,
+      "tag": "0011_ingredient_label",
+      "breakpoints": true
     }
   ]
 }
